@@ -120,3 +120,46 @@ def test_cli_parser_and_rejects_option_injection(monkeypatch, tmp_path):
     assert cli.output_text("codex", '\n'.join((json.dumps({"type":"item.completed","item":{"type":"agent_message","text":"[gentle]"}}),json.dumps({"type":"turn.completed"})))) == "[gentle]"
     assert cli.output_text("claude", json.dumps({"result":"[gentle]","is_error":False})) == "[gentle]"
     assert cli.output_text("grok", "[gentle]") == "[gentle]"
+
+def test_studio_dotenv_loaded_at_router_startup_without_export(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    (tmp_path / ".env").write_text(
+        '# local settings\nexport OPENAI_API_KEY = "test-only-value" # comment\n',
+        encoding="utf-8-sig",
+    )
+    workspace = tmp_path / "workspace"
+    app = FastAPI()
+    app.include_router(llm.create_llm_router(workspace))
+    client = TestClient(app)
+    settings = client.get("/api/llm/settings").json()
+    provider = next(p for p in settings["providers"] if p["id"] == "openai")
+    assert provider["has_api_key"] and not provider["has_saved_api_key"]
+    assert provider["api_key_source"] == "dotenv"
+    assert "test-only-value" not in json.dumps(settings)
+    assert llm.os.getenv("OPENAI_API_KEY") is None
+    seen = []
+    def request(provider, route, body=None):
+        seen.append(provider)
+        return {"data": [{"id": "gpt-6.1-sol"}, {"id": "gpt-5.6-luna"}]}
+    monkeypatch.setattr(llm, "_request", request)
+    assert client.get("/api/llm/providers/openai/models").json()["models"] == ["gpt-6.1-sol", "gpt-5.6-luna"]
+    assert seen[-1]["_startup_openai_key"] == "test-only-value"
+    assert client.put("/api/llm/selection", json={"provider_id":"openai","model":"gpt-6.1-sol"}).status_code == 200
+    assert "test-only-value" not in (workspace / "llm-providers.json").read_text(encoding="utf-8")
+    client.get("/api/llm/providers/openrouter/models")
+    assert "_startup_openai_key" not in seen[-1]
+    assert client.put("/api/llm/providers/openai", json={"name":"OpenAI","base_url":"https://example.test/v1"}).status_code == 200
+    client.get("/api/llm/providers/openai/models")
+    assert "_startup_openai_key" not in seen[-1]
+
+
+def test_studio_dotenv_precedence_and_invalid_input(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    path = tmp_path / ".env"
+    path.write_text("OPENAI_API_KEY='test-file-value'\n", encoding="utf-8")
+    assert llm._startup_openai_credential(tmp_path) == ("test-file-value", "dotenv")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-environment-value")
+    assert llm._startup_openai_credential(tmp_path) == ("test-environment-value", "environment")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    path.write_text('OPENAI_API_KEY="invalid value"\n', encoding="utf-8")
+    assert llm._startup_openai_credential(tmp_path) == ("", "")

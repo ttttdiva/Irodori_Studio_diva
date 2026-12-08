@@ -33,6 +33,40 @@ _DEFAULTS = {
 _ID = re.compile(r"[a-zA-Z0-9_-]{1,64}\Z")
 
 
+def _startup_openai_credential(studio_root: Path) -> tuple[str, str]:
+    """Read only Studio's OpenAI setting, without exporting it to CLI children.
+
+    The process environment takes precedence over the local file. Accept the
+    normal single-line dotenv forms (quoted/unquoted, export, comments, BOM).
+    Do not expand variables, execute commands, or print credential contents.
+    """
+    inherited = os.getenv("OPENAI_API_KEY", "").strip()
+    if inherited:
+        return inherited, "environment"
+    path = studio_root / ".env"
+    if not path.is_file():
+        return "", ""
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        # Other providers and local speech generation remain usable.
+        return "", ""
+    value = ""
+    for line in lines:
+        assignment = re.match(r"^\s*(?:export\s+)?OPENAI_API_KEY\s*=\s*(.*)$", line)
+        if not assignment:
+            continue
+        raw = assignment.group(1)
+        match = re.fullmatch(r"""(?:"([^"]*)"|'([^']*)'|([^\s#]*))\s*(?:#.*)?""", raw)
+        if not match:
+            value = ""
+            continue
+        value = next((part for part in match.groups() if part is not None), "").strip()
+    if not value or any(ch.isspace() or ord(ch) < 33 or ord(ch) > 126 for ch in value):
+        return "", ""
+    return value, "dotenv"
+
+
 class ProviderUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     base_url: str = Field(default="", max_length=512)
@@ -126,8 +160,10 @@ def _request(provider: dict[str, Any], route: str, body: dict | None = None) -> 
         except (ValueError, UnicodeError) as exc:
             raise ValueError("APIキーを読み込みできません。設定し直してください") from exc
         headers["Authorization"] = "Bearer " + key
-    elif provider.get("id") == "openai" and provider.get("base_url") == _DEFAULTS["openai"]["base_url"] and os.getenv("OPENAI_API_KEY"):
-        headers["Authorization"] = "Bearer " + os.environ["OPENAI_API_KEY"]
+    elif provider.get("id") == "openai" and provider.get("base_url") == _DEFAULTS["openai"]["base_url"]:
+        key = provider.get("_startup_openai_key") or os.getenv("OPENAI_API_KEY", "").strip()
+        if key:
+            headers["Authorization"] = "Bearer " + key
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(_base_url(provider["base_url"]) + route,
@@ -150,6 +186,16 @@ class ProviderStore:
     def __init__(self, path: Path):
         self.path = path
         self.lock = threading.RLock()
+        self._startup_openai_key, self._startup_openai_source = _startup_openai_credential(path.parent.parent)
+
+    def _key_source(self, provider_id: str, provider: dict) -> str:
+        if provider.get("key"):
+            return "saved"
+        if (provider_id == "openai"
+                and provider.get("base_url") == _DEFAULTS["openai"]["base_url"]
+                and self._startup_openai_key):
+            return self._startup_openai_source
+        return ""
 
     def _load(self) -> dict:
         if not self.path.exists():
@@ -182,7 +228,9 @@ class ProviderStore:
             data = self._load()
             return {"providers": [{"id": key, "name": p["name"], "base_url": p["base_url"],
                                   "kind": p.get("kind", "api"),
-                                  "has_api_key": bool(p.get("key"))}
+                                  "has_api_key": bool(self._key_source(key, p)),
+                                  "has_saved_api_key": bool(p.get("key")),
+                                  "api_key_source": self._key_source(key, p)}
                                  for key, p in data["providers"].items()],
                     "selected_provider": data.get("selected_provider", "local"),
                     "selected_model": data.get("selected_model", ""),
@@ -214,7 +262,11 @@ class ProviderStore:
             provider = self._load()["providers"].get(provider_id)
             if provider is None:
                 raise ValueError("プロバイダーが見つかりません")
-            return {**provider, "id": provider_id}
+            result = {**provider, "id": provider_id}
+            # Internal only: never returned by settings() or persisted to disk.
+            if self._key_source(provider_id, provider) in {"environment", "dotenv"}:
+                result["_startup_openai_key"] = self._startup_openai_key
+            return result
 
     def select(self, selection: Selection) -> dict:
         with self.lock:

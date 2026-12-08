@@ -111,8 +111,8 @@ export function DirectorSettings({ director }) {
     {cli ? <div className="director-cli-note"><p>インストール済みの {provider.name} を、ログイン済みの認証で単発実行します。URL・APIキーの入力は不要です。</p><p>ツールを無効化し、会話履歴は引き継ぎません。</p><button type="button" onClick={() => { director.chooseProvider(id); director.refreshModels(); }}>モデルを確認する</button></div> : <form onSubmit={save}>
       <label>名前<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>API URL<input required type="url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="http://127.0.0.1:8080/v1" /></label>
-      <label>APIキー<input type="password" autoComplete="off" value={apiKey} disabled={clearKey} onChange={(e) => setApiKey(e.target.value)} placeholder={provider?.has_api_key ? "設定済み（変更時のみ入力）" : "任意"} /></label>
-      {provider?.has_api_key && <label className="director-clear-key"><input type="checkbox" checked={clearKey} onChange={(e) => { setClearKey(e.target.checked); setApiKey(""); }} />保存済みキーを削除</label>}
+      <label>APIキー<input type="password" autoComplete="off" value={apiKey} disabled={clearKey} onChange={(e) => setApiKey(e.target.value)} placeholder={provider?.api_key_source === "dotenv" ? ".env から読み込み済み" : provider?.api_key_source === "environment" ? "環境変数から読み込み済み" : provider?.has_api_key ? "設定済み（変更時のみ入力）" : "任意"} /></label>
+      {(provider?.has_saved_api_key ?? provider?.has_api_key) && <label className="director-clear-key"><input type="checkbox" checked={clearKey} onChange={(e) => { setClearKey(e.target.checked); setApiKey(""); }} />保存済みキーを削除</label>}
       {error && <p role="alert" className="director-error">{error}</p>}
       <div className="director-settings-actions"><button type="submit" disabled={busy}>保存</button><button type="button" onClick={remove} disabled={busy || !provider}>削除</button><button type="button" onClick={director.refreshModels} disabled={!director.providerId || director.loading}>選択中のモデルを再取得</button></div>
     </form>}
