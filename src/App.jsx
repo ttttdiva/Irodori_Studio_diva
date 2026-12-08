@@ -1,0 +1,2926 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowsClockwise,
+  Broadcast,
+  CaretDown,
+  Check,
+  Clock,
+  Copy,
+  Cpu,
+  DotsSixVertical,
+  DownloadSimple,
+  Export,
+  FileText,
+  FloppyDisk,
+  FolderOpen,
+  FolderPlus,
+  GearSix,
+  GraduationCap,
+  HardDrive,
+  Lightning,
+  ListNumbers,
+  MagicWand,
+  MicrophoneStage,
+  Pause,
+  PencilSimple,
+  Play,
+  PlugsConnected,
+  Plus,
+  Queue,
+  SlidersHorizontal,
+  Smiley,
+  SpeakerHigh,
+  SpinnerGap,
+  Stop,
+  Trash,
+  UploadSimple,
+  UserSound,
+  VideoCamera,
+  WarningCircle,
+  Waveform,
+  X,
+} from "@phosphor-icons/react";
+
+import { api, audioUrl } from "./api.js";
+import { IrodoriTagTextarea } from "./irodori-tags/IrodoriTagTextarea.jsx";
+import { TagWorkspace } from "./irodori-tags/TagWorkspace.jsx";
+import {
+  appliedReadingFromAnnotation,
+  normalizeDetectedAnnotations,
+  readingsForRange,
+  synthTextForLine,
+  validateReadings,
+} from "./reading-annotations.js";
+import { parseDocumentImport, toImportedText } from "./document-import.js";
+import {
+  AUDIO_OUTPUT_STORAGE_KEY,
+  normalizeAudioOutputs,
+  parseAudioOutputPreference,
+} from "./audio-output.js";
+import {
+  createDefaultProject,
+  createDefaultVoice,
+  createLine,
+  DEFAULT_PARAMS,
+  formatDuration,
+  hydrateProject,
+  QUALITY_PRESETS,
+  uid,
+} from "./defaults.js";
+import {
+  DRAMA3_ENGINE,
+  IRODORI_ENGINE,
+  buildSynthesisPayload,
+  engineForCatalogEntry,
+  engineForVoice,
+  isDrama3CatalogEntry,
+  isDrama3Voice,
+  voiceSeedForEngine,
+} from "./drama3.js";
+import {
+  CAPTION_PRESETS,
+  EMOJI_PALETTE,
+  FEATURED_EMOJI,
+  insertAtSelection,
+} from "./emoji-data.js";
+import {
+  audioFilesForLine,
+  audioFilesForProject,
+  duplicateLine,
+  estimatedProjectSeconds,
+  appendLineTake,
+  removedAudioFiles,
+  nextCandidateSeeds,
+  selectLineTake,
+  splitImportedText,
+  synthesisErrorState,
+  synthesisInputKey,
+  updateLine,
+} from "./project-state.js";
+import {
+  playbackFailureMessage,
+  shouldRetryWithSystemOutput,
+  SILENT_PLAYBACK_PRIMER,
+} from "./playback.js";
+import {
+  mergeVoiceLibrary,
+  voiceFingerprint,
+  voiceProfileToVoice,
+  voicePersistenceError,
+  voiceStatus,
+  voiceToProfilePayload,
+  VOICE_COLORS,
+} from "./voice-library.js";
+import { planLiveSegments, runLiveSegmentPipeline } from "./features/live/live-synthesis.js";
+import { waitForSynthesisJob } from "./synthesis-jobs.js";
+import { TrainingWorkspace } from "./features/training/TrainingWorkspace.jsx";
+import { VoiceWorkspace } from "./features/voices/VoiceWorkspace.jsx";
+import { VoiceThumbnail } from "./components/VoiceThumbnail.jsx";
+import {
+  findVoiceUsingAsset,
+  mapLoraModelToVoice,
+  mapSpeakerInversionModel,
+  normalizeAssetPath,
+  trainedModelAssetPath,
+  trainedModelMethod,
+} from "./features/voices/voice-model-mapping.js";
+import {
+  LEARNING_DATASET_STORAGE_KEY,
+  resolveLearningDatasetId,
+} from "./learning-datasets.js";
+import {
+  ClickHelp,
+  ConfirmDialog,
+  IconButton,
+  Modal,
+  NameDialog,
+  VoiceSelect,
+} from "./components/StudioUI.jsx";
+import { SortableList } from "./components/SortableList.jsx";
+import { BackendManager } from "./components/BackendManager.jsx";
+import { BackendDiagnostics } from "./components/BackendDiagnostics.jsx";
+import { ModelManagerPanel } from "./components/ModelManagerPanel.jsx";
+
+const STORAGE_KEY = "irodori-studio-project-v1";
+const JOB_RECONNECT_MESSAGE = "通信が途切れました。生成状況の再取得を待っています";
+const PLAYBACK_VOLUME_KEY = "irodori-studio-playback-volume-v2";
+
+// A save can overlap with a user edit.  Keep the server response as the
+// canonical source for fields that were part of the request, but do not let a
+// stale response overwrite fields changed while the request was in flight.
+const PROFILE_PAYLOAD_TO_VOICE_FIELD = Object.freeze({
+  profile_id: "apiProfileId",
+  display_order: "apiOrder",
+  name: "name",
+  style_name: "apiStyleName",
+  enabled: "apiEnabled",
+  source_type: "sourceType",
+  ref_embed: "refEmbed",
+  ref_wavs: "refWavs",
+  lora_adapter: "loraAdapter",
+  default_caption: "defaultCaption",
+  speed: "apiSpeed",
+  num_steps: "apiNumSteps",
+  cfg_scale_text: "apiCfgScaleText",
+  cfg_scale_caption: "apiCfgScaleCaption",
+  cfg_scale_speaker: "apiCfgScaleSpeaker",
+  policy: "apiPolicy",
+  engine: "engine",
+  drama_model: "dramaModel",
+  drama_voice: "dramaVoice",
+  reference_transcripts: "referenceTranscripts",
+  drama_references: "dramaReferences",
+  drama_tags: "dramaTags",
+  temperature: "dramaTemperature",
+  top_k: "dramaTopK",
+  top_p: "dramaTopP",
+});
+
+function canonicalizeSavedVoice(profile, requestedVoice, currentVoice, index) {
+  const requestedPayload = voiceToProfilePayload(requestedVoice);
+  const currentPayload = voiceToProfilePayload(currentVoice);
+  const serverVoice = voiceProfileToVoice(profile, requestedVoice, index);
+  const nextVoice = voiceProfileToVoice(profile, currentVoice, index);
+
+  if (JSON.stringify(requestedPayload.seed) !== JSON.stringify(currentPayload.seed)) {
+    nextVoice[isDrama3Voice(currentVoice) ? "dramaSeed" : "apiSeed"] = isDrama3Voice(currentVoice)
+      ? currentVoice.dramaSeed
+      : currentVoice.apiSeed;
+  }
+
+  for (const [payloadField, voiceField] of Object.entries(PROFILE_PAYLOAD_TO_VOICE_FIELD)) {
+    if (JSON.stringify(requestedPayload[payloadField]) === JSON.stringify(currentPayload[payloadField])) continue;
+    // This field changed while the request was in flight.  Preserve the
+    // user's current edit; the fingerprint below deliberately remains the
+    // server-saved fingerprint so autosave schedules a follow-up request.
+    nextVoice[voiceField] = currentVoice[voiceField];
+  }
+
+  return { nextVoice, serverVoice };
+}
+
+function findCatalogEntry(entries, settings) {
+  return entries.find((entry) => (
+    entry.id === settings.checkpoint
+    || entry.source === settings.checkpoint
+    || (entry.hf_source && entry.hf_source === settings.checkpoint)
+    || (entry.path && entry.path === settings.localPath)
+    || (entry.installed && entry.path && entry.path === settings.checkpoint)
+  ));
+}
+
+function nextAvailableProjectName(projects, currentTitle = "") {
+  const base = "新しい音声プロジェクト";
+  const names = new Set([
+    currentTitle,
+    ...projects.map((item) => item.name),
+  ].map((name) => String(name || "").trim()).filter(Boolean));
+  if (!names.has(base)) return base;
+  let index = 2;
+  while (names.has(`${base} ${index}`)) index += 1;
+  return `${base} ${index}`;
+}
+
+function loadPlaybackVolume() {
+  const raw = localStorage.getItem(PLAYBACK_VOLUME_KEY);
+  if (raw === null) return 80;
+  try {
+    const stored = Number(JSON.parse(raw)?.value);
+    return Number.isFinite(stored) && stored >= 0 && stored <= 100 ? stored : 80;
+  } catch {
+    return 80;
+  }
+}
+
+function loadLocalProject() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? hydrateProject(JSON.parse(raw)) : createDefaultProject();
+  } catch {
+    return createDefaultProject();
+  }
+}
+
+function EmojiPicker({ picker, expanded, onExpandedChange, onSelect, onClose }) {
+  if (!picker) return null;
+  const items = expanded ? EMOJI_PALETTE : FEATURED_EMOJI;
+  return (
+    <div className="emoji-picker-layer" role="presentation" onMouseDown={onClose}>
+      <section
+        className="emoji-picker-popover"
+        role="dialog"
+        aria-label="演技記号を選択"
+        style={picker.position}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header>
+          <div><Smiley size={21} /><span><strong>演技記号</strong><small>カーソル位置へ挿入</small></span></div>
+          <IconButton label="閉じる" onClick={onClose}><X size={18} /></IconButton>
+        </header>
+        <div className="emoji-picker-grid">
+          {items.map((item) => (
+            <button
+              type="button"
+              key={item.emoji}
+              className="emoji-choice"
+              title={`${item.label}：${item.description}`}
+              aria-label={`${item.label}：${item.description}`}
+              onClick={() => onSelect(item.emoji)}
+            >
+              <span>{item.emoji}</span><small>{item.label}</small>
+            </button>
+          ))}
+        </div>
+        <footer>
+          <span>{expanded ? `全${EMOJI_PALETTE.length}種類` : "よく使う演技"}</span>
+          <button type="button" onClick={() => onExpandedChange(!expanded)}>
+            {expanded ? "よく使うものだけ" : `すべて表示（${EMOJI_PALETTE.length}）`}
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+function CaptionPresetButtons({ value, onChange, disabled = false }) {
+  return (
+    <div className="caption-presets" aria-label="演技プリセット">
+      <span>演技プリセット</span>
+      <div>
+        {CAPTION_PRESETS.map((preset) => (
+          <button
+            type="button"
+            key={preset.id}
+            className={value === preset.caption ? "active" : ""}
+            title={preset.caption}
+            aria-pressed={value === preset.caption}
+            disabled={disabled}
+            onClick={() => onChange(preset.caption)}
+          >{preset.label}</button>
+        ))}
+        <button type="button" className={!value ? "active clear" : "clear"} disabled={disabled} onClick={() => onChange("")}>指定なし</button>
+      </div>
+    </div>
+  );
+}
+
+function LabeledSlider({ label, value, min, max, step, suffix = "", onChange, disabled = false }) {
+  return (
+    <label className={`parameter-control ${disabled ? "disabled" : ""}`}>
+      <span className="parameter-heading"><span>{label}</span><strong>{value}{suffix}</strong></span>
+      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>
+  );
+}
+
+function StatusBadge({ line }) {
+  if (line.status === "queued") return <span className="status-badge queued"><Queue size={14} />待機中</span>;
+  if (line.status === "running") return <span className="status-badge running"><SpinnerGap className="spin" size={14} />生成中</span>;
+  if (line.status === "cancelled") return <span className="status-badge cancelled"><Stop size={14} />停止</span>;
+  if (line.status === "failed") return <span className="status-badge failed"><WarningCircle size={14} />失敗</span>;
+  if (line.audioFile && line.stale) return <span className="status-badge stale"><ArrowsClockwise size={14} />要再生成</span>;
+  if (line.audioFile) return <span className="status-badge ready"><Check size={14} />生成済み</span>;
+  return <span className="status-badge idle">未生成</span>;
+}
+
+function voiceSourceLabel(voice) {
+  if (isDrama3Voice(voice)) {
+    const dramaVoice = String(voice?.dramaVoice || "none").trim();
+    const references = Array.isArray(voice?.dramaReferences) ? voice.dramaReferences : [];
+    if (dramaVoice !== "none") return "Drama3 voice.gguf";
+    if (references.length) return `Drama3参照音声 ${references.length}件`;
+    return "Drama3（参照なし）";
+  }
+  const status = voiceStatus(voice);
+  if (status.sourceType === "speaker") return "Speaker Inversion";
+  if (status.sourceType === "reference") return `参照音声 ${status.referenceCount || 0}件`;
+  return "参照なし";
+}
+
+function GenerationVoiceCard({ voice, onConfigure }) {
+  const status = voiceStatus(voice);
+  const sourceLabel = voiceSourceLabel(voice);
+  const noReference = status.isUnset;
+  return (
+    <section className="generation-voice-card" aria-label="使用するボイス">
+      <div className="generation-voice-summary">
+        <VoiceThumbnail voice={voice} className="generation-voice-icon" size={48} />
+        <div className="generation-voice-copy">
+          <span className="generation-voice-label">使用するボイス</span>
+          <strong>{voice?.name || "ボイス未選択"}</strong>
+          <small>{sourceLabel}{status.hasLora ? " + LoRA" : ""}</small>
+        </div>
+      </div>
+      <div className="generation-voice-detail">
+        {noReference ? (
+          <span className="generation-voice-warning"><WarningCircle size={16} />参照なし：発話ごとに声質が不安定になることがあります</span>
+        ) : (
+          <span>{status.sourceType === "speaker" ? "学習済みSpeaker embedding" : `登録した参照音声（${status.referenceCount || 0}件）`}</span>
+        )}
+        {voice?.loraAdapter && <span className="generation-voice-lora">LoRA補正を追加</span>}
+      </div>
+      <button type="button" className="secondary-button generation-voice-action" onClick={onConfigure}>
+        <GearSix size={17} />ボイスを設定
+      </button>
+    </section>
+  );
+}
+
+function PlaybackVolumeControl({ value, onChange }) {
+  return (
+    <label className="playback-volume">
+      <SpeakerHigh size={19} aria-hidden="true" />
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value={value}
+        aria-label="再生音量"
+        aria-valuetext={`${value}%`}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <output>{value}%</output>
+    </label>
+  );
+}
+
+function AudioOutputControl({ devices, value, status, onChange }) {
+  const busy = status === "requesting" || status === "switching";
+  const locked = status === "locked-default" || status === "unsupported";
+  return (
+    <div className={`audio-output-control ${locked ? "locked" : ""}`}>
+      <PlugsConnected size={19} aria-hidden="true" />
+      <label>
+        <select
+          value={value}
+          aria-label="再生音声の出力先"
+          onChange={(event) => onChange(event.target.value)}
+          disabled={busy || locked}
+          title={locked ? "音声デバイスへのアクセスが許可されていないため、システム既定を使用します" : undefined}
+        >
+          {devices.map((device) => (
+            <option key={device.deviceId || "system-default"} value={device.deviceId}>{device.label}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function PlaybackAudioControls({
+  devices,
+  outputDeviceId,
+  outputStatus,
+  onOutputChange,
+  volume,
+  onVolumeChange,
+}) {
+  return (
+    <>
+      <AudioOutputControl
+        devices={devices}
+        value={outputDeviceId}
+        status={outputStatus}
+        onChange={onOutputChange}
+      />
+      <PlaybackVolumeControl value={volume} onChange={onVolumeChange} />
+    </>
+  );
+}
+
+function App() {
+  const [project, setProject] = useState(loadLocalProject);
+  const [selectedLineId, setSelectedLineId] = useState(() => project.lines[0]?.id || null);
+  const [view, setView] = useState("script");
+  const [trainingMode, setTrainingMode] = useState("overview");
+  const [recorderRecording, setRecorderRecording] = useState(false);
+  const [learningDatasetId, setLearningDatasetId] = useState(() => (
+    localStorage.getItem(LEARNING_DATASET_STORAGE_KEY) || ""
+  ));
+  const [model, setModel] = useState({ loaded: false });
+  const [bootstrap, setBootstrap] = useState(null);
+  const [modelCatalog, setModelCatalog] = useState([]);
+  const [trainedModels, setTrainedModels] = useState([]);
+  const [modelSettings, setModelSettings] = useState({
+    engine: IRODORI_ENGINE,
+    checkpoint: "",
+    localPath: "",
+    modelDevice: "cuda",
+    modelPrecision: "bf16",
+    codecDevice: "cuda",
+    codecPrecision: "bf16",
+  });
+  const [drama3RuntimePath, setDrama3RuntimePath] = useState("");
+  const [connection, setConnection] = useState("connecting");
+  const [modelLoading, setModelLoading] = useState(false);
+  const [backendBusy, setBackendBusy] = useState(false);
+  const [diagnostics, setDiagnostics] = useState(null);
+  const [queueCount, setQueueCount] = useState(0);
+  const [speakingLineId, setSpeakingLineId] = useState(null);
+  const [sequenceActive, setSequenceActive] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [activeModal, setActiveModal] = useState(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [selectedVoiceId, setSelectedVoiceId] = useState(project.voices[0]?.id || null);
+  const [importText, setImportText] = useState("");
+  const [importPreview, setImportPreview] = useState(null);
+  const [importFileBusy, setImportFileBusy] = useState(false);
+  const [savedProjects, setSavedProjects] = useState([]);
+  const [newProjectName, setNewProjectName] = useState("");
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [activeProjectName, setActiveProjectName] = useState(project.title);
+  const [projectRenameTarget, setProjectRenameTarget] = useState(null);
+  const [projectRenameName, setProjectRenameName] = useState("");
+  const [projectDeleteTarget, setProjectDeleteTarget] = useState(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [liveInput, setLiveInput] = useState("");
+  const [liveReadings, setLiveReadings] = useState([]);
+  const [liveCaption, setLiveCaption] = useState("");
+  const [liveItems, setLiveItems] = useState([]);
+  const [liveVoiceId, setLiveVoiceId] = useState(project.voices[0]?.id || null);
+  const [livePreset, setLivePreset] = useState("live");
+  const [playbackVolume, setPlaybackVolume] = useState(loadPlaybackVolume);
+  const [audioOutputPreference, setAudioOutputPreference] = useState(() => (
+    parseAudioOutputPreference(localStorage.getItem(AUDIO_OUTPUT_STORAGE_KEY))
+  ));
+  const [audioOutputs, setAudioOutputs] = useState(() => normalizeAudioOutputs());
+  const [audioOutputStatus, setAudioOutputStatus] = useState("checking");
+  const [serverVoiceProfiles, setServerVoiceProfiles] = useState([]);
+  const [voiceLibraryReady, setVoiceLibraryReady] = useState(false);
+  const [voiceSaveState, setVoiceSaveState] = useState({ status: "loading", message: "ライブラリを読み込み中" });
+  const [voiceDeleteBusy, setVoiceDeleteBusy] = useState(false);
+  const [emojiPicker, setEmojiPicker] = useState(null);
+  const [tagTarget, setTagTarget] = useState(null);
+  const [emojiExpanded, setEmojiExpanded] = useState(false);
+  const [annotationTarget, setAnnotationTarget] = useState(null);
+  const [annotationDetected, setAnnotationDetected] = useState([]);
+  const [annotationChoices, setAnnotationChoices] = useState({});
+  const [annotationBusy, setAnnotationBusy] = useState(false);
+  const [readerToken, setReaderToken] = useState(null);
+  const [readerCurrentToken, setReaderCurrentToken] = useState("");
+  const [readerAuthBusy, setReaderAuthBusy] = useState(false);
+
+  const projectRef = useRef(project);
+  const projectSessionRef = useRef(0);
+  const projectSaveRef = useRef(null);
+  const activeProjectNameRef = useRef(activeProjectName);
+  const audioRef = useRef(null);
+  const cancelPlaybackRef = useRef(null);
+  const playbackPrimedRef = useRef(false);
+  const sequenceTokenRef = useRef(0);
+  const generationPromisesRef = useRef(new Map());
+  const liveQueueRef = useRef([]);
+  const livePumpingRef = useRef(false);
+  const liveGenerationTokenRef = useRef(0);
+  const lineTextRefs = useRef(new Map());
+  const liveTextRef = useRef(null);
+  const textSelectionRef = useRef(new Map());
+  const audioOutputInitializedRef = useRef(false);
+  const voiceSaveTimerRef = useRef(null);
+  const voiceSaveInFlightRef = useRef(false);
+  const voiceSaveQueuedRef = useRef(false);
+  const savedVoiceFingerprintsRef = useRef(new Map());
+
+  const selectedLine = useMemo(
+    () => project.lines.find((line) => line.id === selectedLineId) || project.lines[0] || null,
+    [project.lines, selectedLineId],
+  );
+  const selectedVoice = useMemo(
+    () => project.voices.find((voice) => voice.id === selectedVoiceId) || project.voices[0],
+    [project.voices, selectedVoiceId],
+  );
+  const generationVoice = useMemo(
+    () => project.voices.find((voice) => voice.id === selectedLine?.voiceId) || selectedVoice,
+    [project.voices, selectedLine?.voiceId, selectedVoice],
+  );
+  const selectedLineVoice = generationVoice;
+  const selectedLineIsDrama3 = isDrama3Voice(selectedLineVoice);
+  const productionLines = project.lines.filter((line) => line.text.trim());
+  const staleOrMissing = productionLines.filter((line) => !line.audioFile || line.stale);
+  const generatedCount = productionLines.length - staleOrMissing.length;
+  const projectSeconds = estimatedProjectSeconds(project.lines);
+  const canGenerateVoice = (voice) => model.loaded || isDrama3Voice(voice);
+  const canGenerateMissing = staleOrMissing.length > 0 && staleOrMissing.every((line) => (
+    canGenerateVoice(project.voices.find((voice) => voice.id === line.voiceId) || project.voices[0])
+  ));
+  const canGenerateLive = canGenerateVoice(project.voices.find((voice) => voice.id === liveVoiceId));
+
+  const notify = useCallback((message, tone = "normal") => {
+    setToast({ message, tone, id: Date.now() });
+  }, []);
+
+  const updatePlaybackVolume = useCallback((value) => {
+    setPlaybackVolume(value);
+    localStorage.setItem(PLAYBACK_VOLUME_KEY, JSON.stringify({ value }));
+  }, []);
+
+  const rememberAudioOutput = useCallback((device) => {
+    const preference = {
+      deviceId: device?.deviceId || "",
+      label: device?.label?.trim() || (device?.deviceId ? "選択した音声出力" : "システム既定"),
+      configured: true,
+    };
+    setAudioOutputPreference(preference);
+    localStorage.setItem(AUDIO_OUTPUT_STORAGE_KEY, JSON.stringify({
+      deviceId: preference.deviceId,
+      label: preference.label,
+    }));
+    return preference;
+  }, []);
+
+  const applyAudioOutput = useCallback(async (deviceId) => {
+    const audio = audioRef.current;
+    if (!audio || typeof audio.setSinkId !== "function") {
+      if (deviceId) throw new Error("このブラウザーは音声出力先の切り替えに対応していません");
+      return;
+    }
+    await audio.setSinkId(deviceId);
+  }, []);
+
+  const refreshAudioOutputs = useCallback(async (selectedDevice = null) => {
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      setAudioOutputs(normalizeAudioOutputs([], selectedDevice));
+      return [];
+    }
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const normalized = normalizeAudioOutputs(devices, selectedDevice);
+    setAudioOutputs(normalized);
+    return normalized;
+  }, []);
+
+  const chooseAudioOutput = useCallback(async (deviceId) => {
+    const device = audioOutputs.find((item) => item.deviceId === deviceId) || {
+      deviceId: "",
+      label: "システム既定",
+    };
+    setAudioOutputStatus("switching");
+    try {
+      await applyAudioOutput(device.deviceId);
+      rememberAudioOutput(device);
+      setAudioOutputStatus("ready");
+      notify(`${device.label}へ再生音声を出力します`, "success");
+    } catch (error) {
+      await applyAudioOutput("");
+      rememberAudioOutput({ deviceId: "", label: "システム既定" });
+      setAudioOutputs(normalizeAudioOutputs());
+      setAudioOutputStatus("locked-default");
+      notify(error.message || "出力デバイスを切り替えられないため、システム既定へ戻しました", "error");
+    }
+  }, [applyAudioOutput, audioOutputs, notify, rememberAudioOutput]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...project, updatedAt: new Date().toISOString() }));
+  }, [project]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = playbackVolume / 100;
+  }, [playbackVolume]);
+
+  useEffect(() => {
+    if (audioOutputInitializedRef.current) return undefined;
+    audioOutputInitializedRef.current = true;
+    let cancelled = false;
+    const initialize = async () => {
+      const supported = Boolean(
+        navigator.mediaDevices?.enumerateDevices
+        && navigator.mediaDevices?.getUserMedia
+        && typeof audioRef.current?.setSinkId === "function"
+      );
+      if (!supported) {
+        if (!cancelled) {
+          await applyAudioOutput("");
+          rememberAudioOutput({ deviceId: "", label: "システム既定" });
+          setAudioOutputs(normalizeAudioOutputs());
+          setAudioOutputStatus("unsupported");
+        }
+        return;
+      }
+      try {
+        setAudioOutputStatus("requesting");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        stream.getTracks().forEach((track) => track.stop());
+        const devices = await refreshAudioOutputs(audioOutputPreference.deviceId ? {
+          kind: "audiooutput",
+          deviceId: audioOutputPreference.deviceId,
+          label: audioOutputPreference.label,
+        } : null);
+        if (
+          audioOutputPreference.deviceId
+          && devices.some((device) => device.deviceId === audioOutputPreference.deviceId)
+        ) {
+          await applyAudioOutput(audioOutputPreference.deviceId);
+        } else {
+          await applyAudioOutput("");
+          rememberAudioOutput({ deviceId: "", label: "システム既定" });
+        }
+        if (!cancelled) setAudioOutputStatus("ready");
+      } catch {
+        await applyAudioOutput("");
+        rememberAudioOutput({ deviceId: "", label: "システム既定" });
+        setAudioOutputs(normalizeAudioOutputs());
+        if (!cancelled) setAudioOutputStatus("locked-default");
+      }
+    };
+    initialize();
+    return () => { cancelled = true; };
+  }, [applyAudioOutput, audioOutputPreference, refreshAudioOutputs]);
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.addEventListener) return undefined;
+    const handleDeviceChange = async () => {
+      try {
+        const devices = await refreshAudioOutputs();
+        if (
+          audioOutputPreference.deviceId
+          && !devices.some((device) => device.deviceId === audioOutputPreference.deviceId)
+        ) {
+          await applyAudioOutput("");
+          rememberAudioOutput({ deviceId: "", label: "システム既定" });
+          notify("選択中の出力デバイスが外れたため、システム既定へ戻しました");
+        }
+      } catch {
+        // Keep the current sink if device enumeration is temporarily unavailable.
+      }
+    };
+    navigator.mediaDevices.addEventListener("devicechange", handleDeviceChange);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", handleDeviceChange);
+  }, [applyAudioOutput, audioOutputPreference.deviceId, notify, refreshAudioOutputs, rememberAudioOutput]);
+
+  useEffect(() => {
+    const timer = toast ? window.setTimeout(() => setToast(null), 3600) : null;
+    return () => timer && window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (learningDatasetId) localStorage.setItem(LEARNING_DATASET_STORAGE_KEY, learningDatasetId);
+    else localStorage.removeItem(LEARNING_DATASET_STORAGE_KEY);
+  }, [learningDatasetId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.bootstrap()
+      .then((data) => {
+        if (cancelled) return;
+        setBootstrap(data);
+        setModelCatalog(data.model_catalog || []);
+        setTrainedModels(data.trained_models || []);
+        setLearningDatasetId((current) => resolveLearningDatasetId(data.recording_datasets || [], current));
+        const profiles = data.voice_profiles || [];
+        const mergedProject = mergeVoiceLibrary(projectRef.current, profiles);
+        projectRef.current = mergedProject;
+        setProject(mergedProject);
+        setServerVoiceProfiles(profiles);
+        savedVoiceFingerprintsRef.current = new Map(
+          mergedProject.voices
+            .filter((voice) => voice.apiProfileId)
+            .map((voice) => [voice.id, voiceFingerprint(voice)]),
+        );
+        setVoiceLibraryReady(true);
+        setVoiceSaveState({ status: "saved", message: "すべての変更を保存済み" });
+        setModel(data.model || { loaded: false });
+        const selection = data.studio_config?.modelSelection || {};
+        setDrama3RuntimePath(
+          String(
+            data.studio_config?.drama3RuntimePath
+              || data.studio_config?.drama3_runtime_path
+              || selection.drama3RuntimePath
+              || selection.drama3_runtime_path
+              || "",
+          ).trim(),
+        );
+        const checkpointPath = String(selection.checkpointPath || "").trim();
+        const isLocalCheckpoint = selection.source === "local"
+          || checkpointPath.endsWith(".pt")
+          || checkpointPath.endsWith(".safetensors");
+        const localPath = isLocalCheckpoint ? checkpointPath : "";
+        const defaultCheckpoint = localPath
+          || selection.repoId
+          || selection.model
+          || selection.checkpoint
+          || data.default_checkpoint
+          || "";
+        const defaultDevice = selection.modelDevice || data.default_device || "cuda";
+        const defaultCodecDevice = selection.codecDevice || data.default_device || "cuda";
+        const catalog = data.model_catalog || [];
+        setModelSettings((current) => {
+          const configuredCheckpoint = current.checkpoint || defaultCheckpoint;
+          const configuredLocalPath = current.localPath || localPath;
+          const catalogEntry = catalog.find((entry) => (
+            entry.id === configuredCheckpoint
+            || entry.source === configuredCheckpoint
+            || entry.hf_source === configuredCheckpoint
+            || (entry.path && entry.path === configuredLocalPath)
+          ));
+          const catalogCheckpoint = catalogEntry?.source || configuredCheckpoint;
+          const catalogLocalPath = catalogEntry?.installed ? (catalogEntry.path || "") : "";
+          return {
+            ...current,
+            engine: selection.engine
+              || selection.modelEngine
+              || selection.model_engine
+              || data.model?.engine
+              || (catalogEntry ? engineForCatalogEntry(catalogEntry) : current.engine || IRODORI_ENGINE),
+            checkpoint: catalogEntry ? catalogCheckpoint : configuredCheckpoint,
+            localPath: catalogEntry ? catalogLocalPath : configuredLocalPath,
+            modelDevice: selection.modelDevice || defaultDevice,
+            codecDevice: selection.codecDevice || defaultCodecDevice,
+            modelPrecision: selection.modelPrecision || (data.precisions?.[defaultDevice]?.includes("bf16") ? "bf16" : "fp32"),
+            codecPrecision: selection.codecPrecision || (data.precisions?.[defaultCodecDevice]?.includes("bf16") ? "bf16" : "fp32"),
+          };
+        });
+        setConnection("online");
+        if (data.setup_required) {
+          window.setTimeout(() => setActiveModal("settings"), 0);
+          notify("Irodori-TTS バックエンドをインストールしてください", "info");
+        }
+      })
+      .catch(() => setConnection("offline"));
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!bootstrap) return undefined;
+    const timer = window.setInterval(() => {
+      api.modelStatus().then((status) => {
+        setModel(status);
+        setConnection("online");
+      }).catch(() => setConnection("offline"));
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [bootstrap]);
+
+  useEffect(() => {
+    if (view !== "voices" || connection !== "online") return undefined;
+    let cancelled = false;
+    api.trainedModels()
+      .then((models) => { if (!cancelled) setTrainedModels(models || []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [connection, view]);
+
+  const mutateProject = useCallback((recipe) => {
+    const current = projectRef.current;
+    const next = typeof recipe === "function" ? recipe(current) : { ...current, ...recipe };
+    if (next === current) return;
+    projectRef.current = { ...next, updatedAt: new Date().toISOString() };
+    setProject(projectRef.current);
+  }, []);
+
+  const persistVoiceLibrary = useCallback(async ({ announce = false } = {}) => {
+    if (!voiceLibraryReady || connection !== "online") return;
+    if (voiceSaveInFlightRef.current) {
+      voiceSaveQueuedRef.current = true;
+      return;
+    }
+    voiceSaveInFlightRef.current = true;
+    setVoiceSaveState({ status: "saving", message: "ボイス設定を保存中…" });
+    const validationErrors = [];
+    try {
+      const snapshot = projectRef.current.voices;
+      for (const voice of snapshot) {
+        const validationError = voicePersistenceError(voice);
+        if (validationError) {
+          validationErrors.push(`${voice.name || "名称未設定"}: ${validationError}`);
+          continue;
+        }
+        const fingerprint = voiceFingerprint(voice);
+        if (
+          voice.apiProfileId
+          && savedVoiceFingerprintsRef.current.get(voice.id) === fingerprint
+        ) continue;
+
+        const profile = await api.saveVoiceProfile(voiceToProfilePayload(voice));
+        mutateProject((current) => {
+          const index = current.voices.findIndex((item) => item.id === voice.id);
+          if (index < 0) return current;
+          // The server owns profile IDs, style IDs, ordering and API values;
+          // canonicalize its response while retaining the frontend identity
+          // and color chosen for this project voice.  If the user edited the
+          // voice during the request, only unchanged fields take the response;
+          // changed fields remain dirty and are saved by the next autosave.
+          const existingVoice = current.voices[index];
+          const { nextVoice: canonicalVoice, serverVoice } = canonicalizeSavedVoice(
+            profile,
+            voice,
+            existingVoice,
+            index,
+          );
+          const next = {
+            ...current,
+            voices: current.voices.map((item, itemIndex) => (
+              itemIndex === index ? canonicalVoice : item
+            )),
+          };
+          // Store the fingerprint of the canonical server response, not the
+          // merged current state.  When a concurrent edit was preserved above,
+          // this mismatch intentionally queues a follow-up save instead of
+          // falsely marking the newer edit as persisted.
+          savedVoiceFingerprintsRef.current.set(serverVoice.id, voiceFingerprint(serverVoice));
+          return next;
+        });
+        setServerVoiceProfiles((current) => [
+          ...current.filter((item) => item.profile_id !== profile.profile_id),
+          profile,
+        ].sort((a, b) => (a.display_order ?? a.style_id) - (b.display_order ?? b.style_id)));
+      }
+
+      if (validationErrors.length) {
+        const message = validationErrors[0];
+        setVoiceSaveState({ status: "error", message });
+        if (announce) notify(message, "error");
+      } else {
+        setVoiceSaveState({ status: "saved", message: "すべての変更を保存済み" });
+        if (announce) notify("ボイスライブラリを保存しました", "success");
+      }
+    } catch (error) {
+      setVoiceSaveState({ status: "error", message: error.message });
+      if (announce) notify(error.message, "error");
+    } finally {
+      voiceSaveInFlightRef.current = false;
+      if (voiceSaveQueuedRef.current) {
+        voiceSaveQueuedRef.current = false;
+        window.setTimeout(() => persistVoiceLibrary(), 0);
+      }
+    }
+  }, [connection, mutateProject, notify, voiceLibraryReady]);
+
+  useEffect(() => {
+    if (!voiceLibraryReady || connection !== "online") return undefined;
+    window.clearTimeout(voiceSaveTimerRef.current);
+    setVoiceSaveState({ status: "pending", message: "変更を保存します…" });
+    voiceSaveTimerRef.current = window.setTimeout(() => persistVoiceLibrary(), 700);
+    return () => window.clearTimeout(voiceSaveTimerRef.current);
+  }, [connection, persistVoiceLibrary, project.voices, voiceLibraryReady]);
+
+  const commitVoiceOrder = useCallback((voices) => {
+    const ordered = voices.map((voice, index) => ({ ...voice, apiOrder: index }));
+    const next = {
+      ...projectRef.current,
+      voices: ordered,
+      updatedAt: new Date().toISOString(),
+    };
+    projectRef.current = next;
+    setProject(next);
+    window.clearTimeout(voiceSaveTimerRef.current);
+    setVoiceSaveState({ status: "pending", message: "並び順を保存します…" });
+    window.setTimeout(() => persistVoiceLibrary(), 0);
+  }, [persistVoiceLibrary]);
+
+
+  const deleteVoiceById = useCallback(async (voiceId = selectedVoiceId) => {
+    const target = projectRef.current.voices.find((voice) => voice.id === voiceId);
+    if (!target || projectRef.current.voices.length <= 1 || voiceDeleteBusy) return;
+    setVoiceDeleteBusy(true);
+    try {
+      if (target.apiProfileId) await api.deleteVoiceProfile(target.apiProfileId);
+      const replacementId = projectRef.current.voices.find((voice) => voice.id !== target.id)?.id;
+      savedVoiceFingerprintsRef.current.delete(target.id);
+      setServerVoiceProfiles((current) => current.filter((item) => item.profile_id !== target.apiProfileId));
+      mutateProject((current) => ({
+        ...current,
+        voices: current.voices.filter((voice) => voice.id !== target.id),
+        lines: current.lines.map((line) => line.voiceId === target.id
+          ? updateLine([line], line.id, { voiceId: replacementId })[0]
+          : line),
+      }));
+      setSelectedVoiceId(replacementId);
+      setLiveVoiceId((current) => current === target.id ? replacementId : current);
+      notify("ボイスをライブラリから削除しました", "success");
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setVoiceDeleteBusy(false);
+    }
+  }, [mutateProject, notify, selectedVoiceId, voiceDeleteBusy]);
+
+  const openVoiceLibrary = useCallback((voiceId = null) => {
+    if (recorderRecording) return;
+    if (voiceId) setSelectedVoiceId(voiceId);
+    setActiveModal(null);
+    setView("voices");
+  }, [recorderRecording]);
+
+  const createVoice = useCallback(async (payload = {}) => {
+    const name = String(payload.name || "").trim();
+    if (!name) throw new Error("ボイス名を入力してください");
+    if (projectRef.current.voices.some((voice) => voice.name.trim().toLocaleLowerCase("ja-JP") === name.toLocaleLowerCase("ja-JP"))) {
+      throw new Error("同じ名前のボイスがすでにあります");
+    }
+    const voice = createDefaultVoice({
+      id: uid("voice"),
+      name,
+      color: VOICE_COLORS[projectRef.current.voices.length % VOICE_COLORS.length],
+      sourceType: payload.sourceType || "none",
+      engine: payload.engine || (payload.sourceType === "drama3" ? DRAMA3_ENGINE : IRODORI_ENGINE),
+      dramaMode: payload.dramaMode || "none",
+      apiOrder: projectRef.current.voices.length,
+      refEmbed: payload.refEmbed || "",
+      refWavs: Array.isArray(payload.refWavs) ? payload.refWavs.filter(Boolean) : [],
+      dramaModel: payload.dramaModel,
+      dramaVoice: payload.dramaVoice || "none",
+      dramaReferences: Array.isArray(payload.dramaReferences) ? payload.dramaReferences : [],
+      referenceTranscripts: Array.isArray(payload.referenceTranscripts) ? payload.referenceTranscripts : [],
+      loraAdapter: payload.loraAdapter || "",
+      defaultCaption: payload.defaultCaption || "",
+      dramaVoicePath: payload.dramaVoicePath || "",
+      dramaRefTranscript: payload.dramaRefTranscript || "",
+      dramaTags: payload.dramaTags || "",
+      dramaTemperature: payload.dramaTemperature,
+      dramaTopK: payload.dramaTopK,
+      dramaTopP: payload.dramaTopP,
+      dramaSeed: payload.dramaSeed,
+    });
+    mutateProject((current) => ({ ...current, voices: [...current.voices, voice] }));
+    setSelectedVoiceId(voice.id);
+    return voice;
+  }, [mutateProject]);
+
+  const updateVoiceById = useCallback((voiceId, patch) => {
+    mutateProject((current) => {
+      const voice = current.voices.find((item) => item.id === voiceId);
+      if (!voice) return current;
+      const next = { ...voice, ...patch };
+      return {
+        ...current,
+        voices: current.voices.map((item) => item === voice ? next : item),
+        lines: current.lines.map((line) => (
+          line.voiceId === voiceId && line.audioFile
+            && synthesisInputKey(line, voice) !== synthesisInputKey(line, next)
+            ? updateLine([line], line.id, {})[0]
+            : line
+        )),
+      };
+    });
+  }, [mutateProject]);
+
+  const changeVoiceThumbnail = useCallback(async (voiceId, sourcePath) => {
+    const voice = projectRef.current.voices.find((item) => item.id === voiceId);
+    if (!voice?.apiProfileId) throw new Error("先にボイスを保存してください");
+    const saved = sourcePath
+      ? await api.setVoiceThumbnail(voice.apiProfileId, sourcePath)
+      : await api.clearVoiceThumbnail(voice.apiProfileId);
+
+    // This endpoint modifies image metadata only; do not let a response
+    // overwrite unrelated voice edits that may still be auto-saving.
+    mutateProject((current) => ({
+      ...current,
+      voices: current.voices.map((item) => item.apiProfileId === saved.profile_id ? {
+        ...item,
+        thumbnailPath: saved.thumbnail_path || "",
+        thumbnailRevision: saved.updated_at || "",
+      } : item),
+    }));
+    setServerVoiceProfiles((current) => current.map((profile) => (
+      profile.profile_id === saved.profile_id ? saved : profile
+    )));
+    notify(sourcePath ? "サムネイルを設定しました" : "サムネイルを削除しました", "success");
+  }, [mutateProject, notify]);
+
+  const renameVoiceById = useCallback((voiceId, name) => {
+    const nextName = String(name || "").trim();
+    if (!nextName) return;
+    if (projectRef.current.voices.some((voice) => voice.id !== voiceId && voice.name.trim().toLocaleLowerCase("ja-JP") === nextName.toLocaleLowerCase("ja-JP"))) {
+      notify("同じ名前のボイスがすでにあります", "error");
+      return;
+    }
+    updateVoiceById(voiceId, { name: nextName });
+    notify(`ボイス名を「${nextName}」へ変更しました`, "success");
+  }, [notify, updateVoiceById]);
+
+  const useTrainedSpeakerModel = useCallback((trainedModel) => {
+    if (trainedModelMethod(trainedModel) !== "speaker_inversion") {
+      notify("Speaker Inversionモデルを選択してください", "error");
+      return;
+    }
+    const assetPath = trainedModelAssetPath(trainedModel);
+    const currentVoices = projectRef.current.voices || [];
+    const existing = findVoiceUsingAsset(currentVoices, assetPath, "speaker_inversion");
+    if (existing) {
+      setSelectedVoiceId(existing.id);
+      openVoiceLibrary(existing.id);
+      notify(`「${existing.name}」でこの学習済みモデルを使用中です`, "info");
+      return;
+    }
+    const modelName = String(trainedModel?.name || "学習済みボイス").trim().toLocaleLowerCase("ja-JP");
+    const nameCollision = currentVoices.find((voice) => String(voice.name || "").trim().toLocaleLowerCase("ja-JP") === modelName);
+    if (nameCollision) {
+      setSelectedVoiceId(nameCollision.id);
+      openVoiceLibrary(nameCollision.id);
+      notify(`同名のボイス「${nameCollision.name}」があるため追加できません`, "error");
+      return;
+    }
+    let voice;
+    try {
+      voice = mapSpeakerInversionModel(trainedModel, {
+        existingVoices: currentVoices,
+      });
+    } catch (error) {
+      notify(error.message, "error");
+      return;
+    }
+    mutateProject((current) => ({ ...current, voices: [...current.voices, voice] }));
+    setTrainedModels((current) => current.some((item) => item.id === trainedModel?.id) ? current : [...current, trainedModel]);
+    setSelectedVoiceId(voice.id);
+    openVoiceLibrary(voice.id);
+    notify(`「${voice.name}」をボイスライブラリへ追加しました`, "success");
+  }, [mutateProject, notify, openVoiceLibrary]);
+
+  const applyTrainedLoraModel = useCallback((trainedModel, requestedTarget = null) => {
+    if (trainedModelMethod(trainedModel) !== "lora") {
+      notify("LoRAモデルを選択してください", "error");
+      return;
+    }
+    const assetPath = trainedModelAssetPath(trainedModel);
+    const currentVoices = projectRef.current.voices || [];
+    const existing = findVoiceUsingAsset(currentVoices, assetPath, "lora");
+    if (existing) {
+      setSelectedVoiceId(existing.id);
+      openVoiceLibrary(existing.id);
+      notify(`「${existing.name}」にこのLoRAを適用済みです`, "info");
+      return;
+    }
+    if (!requestedTarget?.id) {
+      notify("LoRAを適用するボイスを選択してください", "error");
+      return;
+    }
+    const target = currentVoices.find((voice) => voice.id === requestedTarget.id);
+    if (!target) {
+      notify("LoRAを適用するボイスがありません", "error");
+      return;
+    }
+    if (
+      target.loraAdapter
+      && normalizeAssetPath(target.loraAdapter) !== normalizeAssetPath(assetPath)
+    ) {
+      notify(`「${target.name}」には既に別のLoRAが設定されています。既存設定を確認してから適用してください`, "error");
+      return;
+    }
+    let nextVoice;
+    try {
+      nextVoice = mapLoraModelToVoice(trainedModel, target);
+    } catch (error) {
+      notify(error.message, "error");
+      return;
+    }
+    mutateProject((current) => ({
+      ...current,
+      voices: current.voices.map((voice) => voice.id === target.id ? nextVoice : voice),
+    }));
+    setTrainedModels((current) => current.some((item) => item.id === trainedModel?.id) ? current : [...current, trainedModel]);
+    setSelectedVoiceId(target.id);
+    openVoiceLibrary(target.id);
+    notify(`「${target.name}」へLoRAを適用しました`, "success");
+  }, [mutateProject, notify, openVoiceLibrary, selectedVoiceId]);
+
+  const mutateLine = useCallback((lineId, patch, invalidate = true) => {
+    mutateProject((current) => ({
+      ...current,
+      lines: updateLine(current.lines, lineId, patch, invalidate),
+    }));
+  }, [mutateProject]);
+
+  const releaseAudioFiles = useCallback(async (audioFiles) => {
+    if (!audioFiles.length) return;
+    await projectSaveRef.current?.catch(() => {});
+    const retained = new Set(audioFilesForProject(projectRef.current));
+    const files = [...new Set(audioFiles)].filter((file) => file && !retained.has(file));
+    if (!files.length) return;
+    try {
+      await api.releaseAudio(files);
+    } catch (error) {
+      notify(`不要になった音声を削除できませんでした: ${error.message}`, "error");
+    }
+  }, [notify]);
+
+  const rememberTextSelection = useCallback((key, element) => {
+    textSelectionRef.current.set(key, {
+      start: element.selectionStart,
+      end: element.selectionEnd,
+    });
+  }, []);
+
+  const openEmojiPicker = useCallback((event, target) => {
+    event.stopPropagation();
+    const triggerRect = event.currentTarget.getBoundingClientRect();
+    const width = Math.min(410, window.innerWidth - 20);
+    const left = Math.max(10, Math.min(triggerRect.right - width, window.innerWidth - width - 10));
+    const showBelow = window.innerHeight - triggerRect.bottom >= 390;
+    const position = showBelow
+      ? { top: triggerRect.bottom + 8, left, width }
+      : { bottom: window.innerHeight - triggerRect.top + 8, left, width };
+    setEmojiExpanded(false);
+    setEmojiPicker({ target, position });
+  }, []);
+
+  const insertEmoji = useCallback((emoji) => {
+    const target = emojiPicker?.target;
+    if (!target) return;
+    const key = target.kind === "line" ? `line:${target.id}` : "live";
+    const element = target.kind === "line" ? lineTextRefs.current.get(target.id) : liveTextRef.current;
+    const selection = textSelectionRef.current.get(key) || {
+      start: element?.selectionStart,
+      end: element?.selectionEnd,
+    };
+    const source = target.kind === "line"
+      ? projectRef.current.lines.find((line) => line.id === target.id)?.text || ""
+      : liveTextRef.current?.value || liveInput;
+    const inserted = insertAtSelection(source, emoji, selection.start, selection.end);
+    if (target.kind === "line") mutateLine(target.id, { text: inserted.text });
+    else setLiveInput(inserted.text);
+    textSelectionRef.current.set(key, { start: inserted.caret, end: inserted.caret });
+    setEmojiPicker(null);
+    window.requestAnimationFrame(() => {
+      const current = target.kind === "line" ? lineTextRefs.current.get(target.id) : liveTextRef.current;
+      current?.focus();
+      current?.setSelectionRange(inserted.caret, inserted.caret);
+    });
+  }, [emojiPicker, liveInput, mutateLine]);
+
+  const buildPayload = useCallback((line, voice) => {
+    return buildSynthesisPayload({
+      line,
+      voice,
+      synthesisText: synthTextForLine(line.text, line.readings),
+      irodoriVersion: model.irodori_version,
+    });
+  }, [model.irodori_version]);
+
+  const openAnnotationEditor = useCallback(async (line) => {
+    if (!line?.text?.trim()) {
+      notify("先に読み上げ文章を入力してください", "error");
+      return;
+    }
+    setAnnotationTarget({ ...line, source: line.source || "line" });
+    setAnnotationBusy(true);
+    setAnnotationDetected([]);
+    setAnnotationChoices({});
+    setActiveModal("annotations");
+    try {
+      const result = await api.detectAnnotations(line.text);
+      const detected = normalizeDetectedAnnotations(result.annotations || []);
+      setAnnotationDetected(detected);
+      setAnnotationChoices(Object.fromEntries(
+        detected.map((annotation, index) => [index, annotation.candidates?.[0]?.reading || ""]),
+      ));
+      if (!detected.length) notify("自動で候補を見つけられませんでした。", "info");
+    } catch (error) {
+      notify(`読み注釈を検出できませんでした: ${error.message}`, "error");
+    } finally {
+      setAnnotationBusy(false);
+    }
+  }, [notify]);
+
+  const openLiveAnnotationEditor = useCallback(async () => {
+    if (!liveInput.trim()) {
+      notify("先に発話文章を入力してください", "error");
+      return;
+    }
+    await openAnnotationEditor({ id: "live-draft", text: liveInput, readings: liveReadings, source: "live" });
+  }, [liveInput, liveReadings, notify, openAnnotationEditor]);
+
+  const applyAnnotation = useCallback((annotation, index) => {
+    if (!annotationTarget) return;
+    const reading = annotationChoices[index] || annotation.candidates?.[0]?.reading || "";
+    const applied = appliedReadingFromAnnotation(annotation, reading);
+    if (!applied) return;
+    const sourceText = annotationTarget.text;
+    const existingReadings = annotationTarget.readings || [];
+    const readings = validateReadings(sourceText, [
+      ...existingReadings.filter((entry) => (
+        entry.start !== annotation.start || entry.end !== annotation.end
+      )),
+      applied,
+    ]);
+    if (annotationTarget.source === "live") {
+      setLiveReadings(readings);
+    } else {
+      const current = projectRef.current.lines.find((line) => line.id === annotationTarget.id);
+      if (!current) return;
+      mutateLine(current.id, { readings }, true);
+    }
+    setAnnotationTarget((target) => target ? { ...target, readings } : target);
+    notify(`「${annotation.surface}」の読みを適用しました`, "success");
+  }, [annotationChoices, annotationTarget, mutateLine, notify]);
+
+  const handleImportFile = useCallback(async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setImportFileBusy(true);
+    try {
+      const parsed = await parseDocumentImport(file);
+      setImportText(toImportedText(parsed));
+      setImportPreview(parsed);
+      notify(`${parsed.format.toUpperCase()}を読み込みました。内容を確認して追加してください`, "success");
+    } catch (error) {
+      notify(error.message || "文書を読み込めませんでした", "error");
+    } finally {
+      setImportFileBusy(false);
+    }
+  }, [notify]);
+
+  const submitSynthesis = useCallback(async (payload, tracking) => {
+    setQueueCount((count) => count + 1);
+    try {
+      const queued = await api.synthesize(payload);
+      tracking.onProgress?.(queued);
+      return await waitForSynthesisJob(api, queued.id, tracking);
+    } finally {
+      setQueueCount((count) => Math.max(0, count - 1));
+    }
+  }, []);
+
+  const generateLine = useCallback(async (lineId, paramsOverride = null) => {
+    if (generationPromisesRef.current.has(lineId)) return generationPromisesRef.current.get(lineId);
+    const session = projectSessionRef.current;
+    const promise = (async () => {
+      const currentProject = projectRef.current;
+      const baseLine = currentProject.lines.find((item) => item.id === lineId);
+      if (!baseLine?.text.trim()) throw new Error("読み上げ文章を入力してください");
+      const voiceForLine = (project, line) => project.voices.find((voice) => voice.id === line.voiceId) || project.voices[0];
+      const voice = voiceForLine(currentProject, baseLine);
+      const line = paramsOverride
+        ? { ...baseLine, params: { ...baseLine.params, ...paramsOverride } }
+        : baseLine;
+      const input = synthesisInputKey(baseLine, voice);
+      const stillInProject = () => projectSessionRef.current === session;
+      const getLatestLine = () => stillInProject()
+        && projectRef.current.lines.find((item) => item.id === lineId);
+      mutateLine(lineId, { status: "queued", jobId: null, error: null }, false);
+      try {
+        const invalid = voice && voicePersistenceError(voice);
+        if (invalid) throw new Error(invalid);
+        const result = await submitSynthesis(buildPayload(line, voice), {
+          shouldCancel: () => !getLatestLine(),
+          onProgress: (job) => {
+            const latest = getLatestLine();
+            if (!latest) return;
+            const status = job.status === "running" ? "running" : "queued";
+            if (latest.jobId !== job.id || latest.status !== status) {
+              mutateLine(lineId, { status, jobId: job.id }, false);
+            }
+          },
+          onConnectionWait: (waiting) => {
+            if (getLatestLine()) mutateLine(lineId, { error: waiting ? JOB_RECONNECT_MESSAGE : null }, false);
+          },
+        });
+        const latestProject = projectRef.current;
+        const latestLine = getLatestLine();
+        const sameInput = latestLine
+          && baseLine.voiceId === latestLine.voiceId
+          && input === synthesisInputKey(latestLine, voiceForLine(latestProject, latestLine));
+        if (!sameInput) {
+          void releaseAudioFiles([result.audio_file]);
+          throw new DOMException(latestLine
+            ? "生成中に入力またはボイス設定が変更されました。もう一度生成してください"
+            : "生成対象の行を閉じました", "AbortError");
+        }
+        const projectedLine = appendLineTake([latestLine], lineId, {
+          audioFile: result.audio_file,
+          duration: result.duration,
+          generationSeconds: result.generation_seconds,
+          usedSeed: result.used_seed,
+          jobId: result.id,
+          stale: false,
+        })[0];
+        const projectedProject = {
+          ...latestProject,
+          lines: latestProject.lines.map((item) => (
+            item.id === lineId ? projectedLine : item
+          )),
+        };
+        const retainedAudio = new Set(audioFilesForProject(projectedProject));
+        const discardedAudio = removedAudioFiles(latestLine, projectedLine)
+          .filter((audioFile) => !retainedAudio.has(audioFile));
+        mutateProject(projectedProject);
+        void releaseAudioFiles(discardedAudio);
+        return result;
+      } catch (error) {
+        if (getLatestLine()) {
+          mutateLine(lineId, { ...synthesisErrorState(error), jobId: null }, false);
+        }
+        throw error;
+      }
+    })();
+    generationPromisesRef.current.set(lineId, promise);
+    try {
+      return await promise;
+    } finally {
+      if (generationPromisesRef.current.get(lineId) === promise) generationPromisesRef.current.delete(lineId);
+    }
+  }, [buildPayload, mutateLine, mutateProject, releaseAudioFiles, submitSynthesis]);
+
+  const generateLineCandidates = useCallback(async (lineId) => {
+    const currentProject = projectRef.current;
+    const session = projectSessionRef.current;
+    const current = currentProject.lines.find((item) => item.id === lineId);
+    if (!current) return;
+    const remaining = Math.max(0, 4 - (current.takes || []).length);
+    if (!remaining) {
+      notify("この行はすでに4テイクあります", "info");
+      return;
+    }
+    try {
+      const voice = currentProject.voices.find((item) => item.id === current.voiceId) || currentProject.voices[0];
+      const seed = buildPayload(current, voice).seed;
+      const seeds = nextCandidateSeeds({ ...current, params: { seed } }, remaining);
+      for (let index = 0; index < remaining; index += 1) {
+        if (projectSessionRef.current !== session) return;
+        await generateLine(lineId, { seed: seeds[index] });
+      }
+      notify(`${remaining}件の候補テイクを追加しました`, "success");
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [buildPayload, generateLine, notify]);
+
+  const regenerateLine = useCallback(async (lineId) => {
+    try {
+      await generateLine(lineId);
+      notify("現在の設定で新しいテイクを追加しました", "success");
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [generateLine, notify]);
+
+  const stopPlayback = useCallback(() => {
+    sequenceTokenRef.current += 1;
+    setSequenceActive(false);
+    cancelPlaybackRef.current?.();
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setSpeakingLineId(null);
+  }, []);
+
+  const primePlayback = useCallback(() => {
+    if (playbackPrimedRef.current) return;
+    const primer = new Audio(SILENT_PLAYBACK_PRIMER);
+    const attempt = primer.play();
+    if (!attempt) {
+      playbackPrimedRef.current = true;
+      return;
+    }
+    attempt.then(() => {
+      playbackPrimedRef.current = true;
+      primer.pause();
+      primer.removeAttribute("src");
+      primer.load();
+    }).catch(() => {
+      primer.removeAttribute("src");
+      primer.load();
+    });
+  }, []);
+
+  const changeLineVoice = useCallback((lineId, voiceId) => {
+    if (speakingLineId === lineId) stopPlayback();
+    setSelectedLineId(lineId);
+    setSelectedVoiceId(voiceId);
+    mutateLine(lineId, { voiceId });
+  }, [mutateLine, speakingLineId, stopPlayback]);
+
+  const chooseLineTake = useCallback((lineId, takeId) => {
+    if (speakingLineId === lineId) stopPlayback();
+    const line = projectRef.current.lines.find((entry) => entry.id === lineId);
+    setSelectedLineId(lineId);
+    if (line?.voiceId) setSelectedVoiceId(line.voiceId);
+    mutateProject((current) => ({
+      ...current,
+      lines: selectLineTake(current.lines, lineId, takeId),
+    }));
+  }, [mutateProject, speakingLineId, stopPlayback]);
+
+  const playAudio = useCallback((audioFile, lineId) => new Promise((resolve, reject) => {
+    const audio = audioRef.current;
+    if (!audio) return reject(new Error("Audio player unavailable"));
+    cancelPlaybackRef.current?.();
+    setSpeakingLineId(lineId);
+    let settled = false;
+    const finish = (result, error) => {
+      if (settled) return;
+      settled = true;
+      audio.removeEventListener("ended", ended);
+      audio.removeEventListener("error", fail);
+      cancelPlaybackRef.current = null;
+      setSpeakingLineId(null);
+      if (error) reject(error);
+      else resolve(result);
+    };
+    const ended = () => finish(true);
+    const fail = (error) => {
+      const cause = typeof error?.name === "string" || typeof error?.message === "string"
+        ? error
+        : audio.error;
+      finish(false, new Error(playbackFailureMessage(cause)));
+    };
+    audio.addEventListener("ended", ended, { once: true });
+    audio.addEventListener("error", fail, { once: true });
+    cancelPlaybackRef.current = () => finish(false);
+    audio.src = audioUrl(audioFile);
+    audio.load();
+    const beginPlayback = async () => {
+      try {
+        await audio.play();
+        if (!settled) playbackPrimedRef.current = true;
+      } catch (error) {
+        if (settled) return;
+        if (shouldRetryWithSystemOutput(error, audio.sinkId)) {
+          try {
+            await applyAudioOutput("");
+            if (settled) return;
+            rememberAudioOutput({ deviceId: "", label: "システム既定" });
+            setAudioOutputs(normalizeAudioOutputs());
+            setAudioOutputStatus("locked-default");
+            notify("選択中の出力先で再生できないため、システム既定で再試行します", "error");
+            await audio.play();
+            if (!settled) playbackPrimedRef.current = true;
+            return;
+          } catch (fallbackError) {
+            fail(fallbackError);
+            return;
+          }
+        }
+        fail(error);
+      }
+    };
+    beginPlayback();
+  }), [applyAudioOutput, notify, rememberAudioOutput]);
+
+  const playLine = useCallback(async (lineId) => {
+    stopPlayback();
+    const token = sequenceTokenRef.current;
+    try {
+      primePlayback();
+      setSelectedLineId(lineId);
+      let line = projectRef.current.lines.find((item) => item.id === lineId);
+      if (!line?.audioFile || line.stale) {
+        const result = await generateLine(lineId);
+        line = { ...line, audioFile: result.audio_file, stale: false };
+      }
+      if (sequenceTokenRef.current === token) await playAudio(line.audioFile, lineId);
+    } catch (error) {
+      if (sequenceTokenRef.current === token) notify(error.message, "error");
+    }
+  }, [generateLine, notify, playAudio, primePlayback, stopPlayback]);
+
+  const playFrom = useCallback(async (startLineId) => {
+    stopPlayback();
+    primePlayback();
+    const token = sequenceTokenRef.current;
+    setSequenceActive(true);
+    const lines = projectRef.current.lines;
+    const startIndex = Math.max(0, lines.findIndex((line) => line.id === startLineId));
+    try {
+      for (const { id } of lines.slice(startIndex)) {
+        if (sequenceTokenRef.current !== token) break;
+        let line = projectRef.current.lines.find((item) => item.id === id);
+        if (!line?.text.trim()) continue;
+        setSelectedLineId(id);
+        if (!line.audioFile || line.stale) {
+          const result = await generateLine(id);
+          line = { ...line, audioFile: result.audio_file, stale: false };
+        }
+        if (sequenceTokenRef.current !== token) break;
+        const completed = await playAudio(line.audioFile, id);
+        if (!completed) break;
+      }
+    } catch (error) {
+      if (sequenceTokenRef.current === token) notify(error.message, "error");
+    } finally {
+      if (sequenceTokenRef.current === token) {
+        setSequenceActive(false);
+        setSpeakingLineId(null);
+      }
+    }
+  }, [generateLine, notify, playAudio, primePlayback, stopPlayback]);
+
+  const generateAllMissing = useCallback(async () => {
+    const session = projectSessionRef.current;
+    const targets = projectRef.current.lines.filter((line) => line.text.trim() && (!line.audioFile || line.stale));
+    if (!targets.length) {
+      notify("すべて生成済みです");
+      return true;
+    }
+    for (let index = 0; index < targets.length; index += 1) {
+      if (projectSessionRef.current !== session) return false;
+      try {
+        await generateLine(targets[index].id);
+      } catch (error) {
+        notify(`${index + 1}件目で停止しました: ${error.message}`, "error");
+        return false;
+      }
+    }
+    notify(`${targets.length}件の音声を生成しました`, "success");
+    return true;
+  }, [generateLine, notify]);
+
+  const addLine = useCallback((afterId = null) => {
+    const newLine = createLine({ voiceId: selectedVoiceId || projectRef.current.voices[0]?.id });
+    mutateProject((current) => {
+      const index = afterId ? current.lines.findIndex((line) => line.id === afterId) + 1 : current.lines.length;
+      const lines = [...current.lines];
+      lines.splice(Math.max(0, index), 0, newLine);
+      return { ...current, lines };
+    });
+    setSelectedLineId(newLine.id);
+  }, [mutateProject, selectedVoiceId]);
+
+  const removeLine = useCallback((lineId) => {
+    const currentProject = projectRef.current;
+    const removedLine = currentProject.lines.find((line) => line.id === lineId);
+    if (!removedLine || currentProject.lines.length === 1) return;
+    if (speakingLineId === lineId) stopPlayback();
+    const remainingProject = {
+      ...currentProject,
+      lines: currentProject.lines.filter((line) => line.id !== lineId),
+    };
+    const retainedAudio = new Set(audioFilesForProject(remainingProject));
+    const releasedAudio = audioFilesForLine(removedLine)
+      .filter((audioFile) => !retainedAudio.has(audioFile));
+    mutateProject((current) => {
+      const index = current.lines.findIndex((line) => line.id === lineId);
+      const lines = current.lines.filter((line) => line.id !== lineId);
+      if (selectedLineId === lineId) setSelectedLineId(lines[Math.max(0, index - 1)]?.id || null);
+      return { ...current, lines };
+    });
+    releaseAudioFiles(releasedAudio);
+  }, [mutateProject, releaseAudioFiles, selectedLineId, speakingLineId, stopPlayback]);
+
+  const handleLoadModel = useCallback(async () => {
+    setModelLoading(true);
+    try {
+      const catalogEntriesForLoad = modelCatalog.length > 0
+        ? modelCatalog
+        : (bootstrap?.model_catalog || []);
+      const selectedEntry = findCatalogEntry(catalogEntriesForLoad, modelSettings);
+      if (selectedEntry && (selectedEntry.supported === false || selectedEntry.available === false || selectedEntry.status === "error")) {
+        throw new Error(selectedEntry.compatibility_message || selectedEntry.error || "このモデルは現在の環境では利用できません");
+      }
+      const checkpointInput = modelSettings.checkpoint?.trim() || "";
+      const localCandidate = modelSettings.localPath?.trim() || checkpointInput;
+      const isLocal = localCandidate.endsWith(".pt")
+        || localCandidate.endsWith(".safetensors")
+        || localCandidate.endsWith(".gguf")
+        || Boolean(selectedEntry?.installed && modelSettings.localPath);
+      const checkpoint = isLocal ? localCandidate : checkpointInput;
+      const engine = engineForCatalogEntry(selectedEntry || {}, modelSettings.engine || IRODORI_ENGINE);
+      const loaded = await api.loadModel({
+        engine,
+        checkpoint,
+        model_device: modelSettings.modelDevice,
+        model_precision: modelSettings.modelPrecision,
+        codec_device: modelSettings.codecDevice,
+        codec_precision: modelSettings.codecPrecision,
+        compile_model: false,
+        compile_dynamic: false,
+        ...(engine === DRAMA3_ENGINE && drama3RuntimePath.trim()
+          ? { drama3_runtime_path: drama3RuntimePath.trim() }
+          : {}),
+      });
+      await api.updateStudioConfig({
+        model_engine: engine,
+        model_source: isLocal ? "local" : "huggingface",
+        model_repo_id: isLocal ? undefined : checkpoint,
+        model_checkpoint_path: isLocal ? checkpoint : undefined,
+        drama3_runtime_path: drama3RuntimePath.trim() || undefined,
+      });
+      setModelSettings((current) => ({ ...current, engine }));
+      setModel(loaded);
+      setConnection("online");
+      notify(`${loaded.name || "モデル"}をロードしました`, "success");
+      setActiveModal(null);
+      api.diagnostics().then(setDiagnostics).catch(() => {});
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setModelLoading(false);
+    }
+  }, [bootstrap, drama3RuntimePath, modelCatalog, modelSettings, notify]);
+
+  const selectCatalogModel = useCallback((entry) => {
+    if (!entry || entry.supported === false || entry.available === false || entry.status === "error") return;
+    const source = entry.source || entry.model || entry.id;
+    setModelSettings((current) => ({
+      ...current,
+      engine: engineForCatalogEntry(entry, current.engine || IRODORI_ENGINE),
+      checkpoint: source,
+      localPath: entry.installed || entry.status === "installed" ? (entry.path || "") : "",
+      modelPrecision: entry.quantization ? "bf16" : current.modelPrecision,
+    }));
+  }, []);
+
+  const refreshModelCatalog = useCallback(async () => {
+    try {
+      const catalog = await api.listModels();
+      setModelCatalog(catalog);
+      return catalog;
+    } catch (error) {
+      notify(error.message, "error");
+      return null;
+    }
+  }, [notify]);
+
+  const refreshDiagnostics = useCallback(async () => {
+    try {
+      const payload = await api.diagnostics();
+      setDiagnostics(payload);
+      return payload;
+    } catch (error) {
+      notify(error.message, "error");
+      return null;
+    }
+  }, [notify]);
+
+  const openSettingsModal = useCallback(async () => {
+    setActiveModal("settings");
+    const data = await api.bootstrap().catch(() => null);
+    if (data) setBootstrap(data);
+    await api.readerAuthStatus().then((status) => setBootstrap((current) => ({ ...(current || {}), reader_api: status }))).catch(() => {});
+    await refreshDiagnostics();
+  }, [refreshDiagnostics]);
+
+  const rotateReaderToken = useCallback(async () => {
+    setReaderAuthBusy(true);
+    try {
+      const result = await api.rotateReaderToken(readerToken || readerCurrentToken || null);
+      setReaderToken(result.token || null);
+      setReaderCurrentToken("");
+      setBootstrap((current) => ({ ...(current || {}), reader_api: result.status }));
+      notify("Readerトークンを生成しました。表示中の値を拡張機能へ一度だけコピーしてください。", "success");
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setReaderAuthBusy(false);
+    }
+  }, [notify, readerCurrentToken, readerToken]);
+
+  const handleBackendInstall = useCallback(async () => {
+    setBackendBusy(true);
+    try {
+      const result = await api.installBackend({ torch_backend: bootstrap?.backend?.torch_backend || "cu128" });
+      notify(result.message || "バックエンドをインストールしました。Studio を再起動してください。", "success");
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      await refreshDiagnostics();
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setBackendBusy(false);
+    }
+  }, [bootstrap?.backend?.torch_backend, notify, refreshDiagnostics]);
+
+  const handleBackendRepair = useCallback(async () => {
+    setBackendBusy(true);
+    try {
+      const result = await api.repairBackend();
+      notify(
+        result?.message || "バックエンドを修復しました。Studio を再起動してください。",
+        result?.deferred ? "info" : "success",
+      );
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      await refreshDiagnostics();
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setBackendBusy(false);
+    }
+  }, [notify, refreshDiagnostics]);
+
+  const handleBackendUpdate = useCallback(async () => {
+    setBackendBusy(true);
+    try {
+      await api.checkBackendUpdates();
+      const result = await api.updateBackend({});
+      notify(
+        result?.message || "バックエンドを更新しました。Studio を再起動してください。",
+        result?.deferred ? "info" : "success",
+      );
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      await refreshDiagnostics();
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setBackendBusy(false);
+    }
+  }, [notify, refreshDiagnostics]);
+
+  const updateBackendMode = useCallback(async (mode) => {
+    try {
+      await api.updateStudioConfig({ backend_mode: mode });
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      await refreshDiagnostics();
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify, refreshDiagnostics]);
+
+  const validateExternalBackendPath = useCallback(async (path) => {
+    try {
+      const result = await api.validateExternalBackendPath(path);
+      notify(
+        result.valid ? "External backend パスは有効です。" : "Irodori-TTS として認識できません。",
+        result.valid ? "success" : "error",
+      );
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify]);
+
+  const applyExternalBackendPath = useCallback(async (path) => {
+    try {
+      const trimmed = path.trim();
+      const result = await api.applyExternalBackendPath(trimmed);
+      notify(result.message || "External backend パスを保存しました。Studio を再起動してください。", "success");
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      await refreshDiagnostics();
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify, refreshDiagnostics]);
+
+  const updateTorchBackend = useCallback(async (torchBackend) => {
+    const supported = bootstrap?.backend?.supported_torch_backends || ["cpu", "cu128"];
+    if (!supported.includes(torchBackend)) {
+      notify(`この環境では ${torchBackend} は利用できません。`, "error");
+      return;
+    }
+    try {
+      await api.updateStudioConfig({ torch_backend: torchBackend });
+      const data = await api.bootstrap();
+      setBootstrap(data);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [bootstrap?.backend?.supported_torch_backends, notify]);
+
+  const updateHuggingFaceHome = useCallback(async (path) => {
+    try {
+      const value = String(path || "").trim();
+      await api.updateStudioConfig({ hugging_face_home_path: value });
+      const data = await api.bootstrap();
+      setBootstrap(data);
+      setModelCatalog(data.model_catalog || []);
+      notify(
+        value
+          ? "Hugging Face cache場所を保存しました。Studioを再起動すると適用されます。"
+          : "Hugging Face cache場所を既定値へ戻しました。Studioを再起動すると適用されます。",
+        "success",
+      );
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify]);
+
+  const updateDrama3RuntimePath = useCallback(async (path) => {
+    const value = String(path || "").trim();
+    try {
+      await api.updateStudioConfig({ drama3_runtime_path: value });
+      setDrama3RuntimePath(value);
+      setBootstrap((current) => current ? {
+        ...current,
+        studio_config: {
+          ...(current.studio_config || {}),
+          drama3RuntimePath: value,
+          drama3_runtime_path: value,
+        },
+      } : current);
+      notify(value ? "Drama3 runtimeの場所を保存しました。" : "Drama3 runtimeの場所を既定値へ戻しました。", "success");
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify]);
+
+  const choosePath = useCallback(async (kind, multiple, onPaths) => {
+    try {
+      const result = await api.dialog(kind, multiple);
+      if (result.paths.length) onPaths(result.paths);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify]);
+
+  const updateActiveProjectName = useCallback((name) => {
+    activeProjectNameRef.current = name;
+    setActiveProjectName(name);
+  }, []);
+
+  const activateProject = useCallback((rawProject, storageName = null) => {
+    const loaded = mergeVoiceLibrary(hydrateProject(rawProject), serverVoiceProfiles);
+    stopPlayback();
+    projectSessionRef.current += 1;
+    generationPromisesRef.current.clear();
+    projectRef.current = loaded;
+    setProject(loaded);
+    setSelectedLineId(loaded.lines[0]?.id || null);
+    setSelectedVoiceId(loaded.voices[0]?.id || null);
+    setLiveVoiceId(loaded.voices[0]?.id || null);
+    updateActiveProjectName(storageName);
+  }, [serverVoiceProfiles, stopPlayback, updateActiveProjectName]);
+
+  const persistCurrentProject = useCallback(async () => {
+    if (projectSaveRef.current) return projectSaveRef.current;
+    const session = projectSessionRef.current;
+    const save = (async () => {
+      let result;
+      let snapshot;
+      do {
+        snapshot = projectRef.current;
+        const title = String(snapshot.title || "").trim();
+        if (!title) throw new Error("プロジェクト名を入力してください");
+        result = await api.saveProject(activeProjectNameRef.current || title, {
+          ...snapshot,
+          title,
+          updatedAt: new Date().toISOString(),
+        });
+        if (projectSessionRef.current !== session) break;
+        updateActiveProjectName(result.name);
+      } while (projectRef.current !== snapshot);
+      return result;
+    })();
+    projectSaveRef.current = save;
+    try {
+      return await save;
+    } finally {
+      projectSaveRef.current = null;
+    }
+  }, [updateActiveProjectName]);
+
+  const saveProject = useCallback(async () => {
+    if (projectBusy) return;
+    try {
+      await persistCurrentProject();
+      notify("プロジェクトを保存しました", "success");
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify, persistCurrentProject, projectBusy]);
+
+  const refreshProjects = useCallback(async () => {
+    const projects = await api.projects();
+    setSavedProjects(projects);
+    return projects;
+  }, []);
+
+  const openProjectsModal = useCallback(async () => {
+    setActiveModal("projects");
+    setProjectBusy(true);
+    try {
+      const projects = await refreshProjects();
+      setNewProjectName(nextAvailableProjectName(projects, projectRef.current.title));
+    } catch (error) {
+      setSavedProjects([]);
+      setNewProjectName(nextAvailableProjectName([], projectRef.current.title));
+      notify(error.message, "error");
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [notify, refreshProjects]);
+
+  const createProject = useCallback(async () => {
+    const name = newProjectName.trim();
+    if (!name) {
+      notify("新しいプロジェクトの名前を入力してください", "error");
+      return;
+    }
+    setProjectBusy(true);
+    try {
+      await persistCurrentProject();
+      const previous = projectRef.current;
+      const fresh = { ...createDefaultProject(), title: name, updatedAt: new Date().toISOString() };
+      const result = await api.createProject(name, fresh);
+      if (projectRef.current !== previous) await persistCurrentProject();
+      activateProject(fresh, result.name);
+      setActiveModal(null);
+      notify(`「${name}」を作成しました`, "success");
+    } catch (error) {
+      notify(error.message, "error");
+      try {
+        const projects = await refreshProjects();
+        setNewProjectName(nextAvailableProjectName(projects, projectRef.current.title));
+      } catch {
+        // Keep the entered name when the project list is temporarily unavailable.
+      }
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [activateProject, newProjectName, notify, persistCurrentProject, refreshProjects]);
+
+  const loadSavedProject = useCallback(async (saved) => {
+    if (saved.storage_name === activeProjectName) {
+      setActiveModal(null);
+      return;
+    }
+    setProjectBusy(true);
+    try {
+      const loaded = await api.loadProject(saved.storage_name);
+      await persistCurrentProject();
+      activateProject(loaded, saved.storage_name);
+      setActiveModal(null);
+      notify(`「${saved.name}」を開きました`, "success");
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [activateProject, activeProjectName, notify, persistCurrentProject]);
+
+  const deleteSavedProject = useCallback(async (saved) => {
+    setProjectBusy(true);
+    try {
+      await projectSaveRef.current;
+      await api.deleteProject(saved.storage_name);
+      if (saved.storage_name === activeProjectName) {
+        const activeAudioFiles = audioFilesForProject(projectRef.current);
+        activateProject(createDefaultProject(), null);
+        await releaseAudioFiles(activeAudioFiles);
+      }
+      const remaining = await refreshProjects();
+      setNewProjectName(nextAvailableProjectName(remaining, projectRef.current.title));
+      setProjectDeleteTarget(null);
+      notify(`「${saved.name}」を削除しました`, "success");
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [activateProject, activeProjectName, notify, refreshProjects, releaseAudioFiles]);
+
+  const openProjectRename = useCallback((saved = null) => {
+    const target = saved || {
+      name: projectRef.current.title,
+      storage_name: activeProjectName,
+    };
+    setProjectRenameTarget(target);
+    setProjectRenameName(target.name || "");
+  }, [activeProjectName]);
+
+  const renameProject = useCallback(async () => {
+    const name = projectRenameName.trim();
+    if (!projectRenameTarget || !name || projectBusy) return;
+    setProjectBusy(true);
+    try {
+      const isCurrent = projectRenameTarget.storage_name === activeProjectName
+        || (!projectRenameTarget.storage_name && !activeProjectName);
+      if (isCurrent && activeProjectName) await persistCurrentProject();
+      if (projectRenameTarget.storage_name) {
+        const result = await api.renameProject(projectRenameTarget.storage_name, name);
+        if (isCurrent) {
+          mutateProject({ title: name });
+          updateActiveProjectName(result.name);
+          await persistCurrentProject();
+        }
+      } else {
+        const previous = projectRef.current;
+        const next = { ...previous, title: name, updatedAt: new Date().toISOString() };
+        const result = await api.saveProject(name, next);
+        const changed = projectRef.current !== previous;
+        mutateProject({ title: name });
+        updateActiveProjectName(result.name);
+        if (changed) await persistCurrentProject();
+      }
+      await refreshProjects();
+      setProjectRenameTarget(null);
+      notify(`プロジェクト名を「${name}」へ変更しました`, "success");
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setProjectBusy(false);
+    }
+  }, [activeProjectName, mutateProject, notify, persistCurrentProject, projectBusy, projectRenameName, projectRenameTarget, refreshProjects, updateActiveProjectName]);
+
+  const exportProduction = useCallback(async () => {
+    if (!productionLines.length) return;
+    if (staleOrMissing.length) {
+      notify("未生成または変更済みの行を先に生成してください", "error");
+      return;
+    }
+    setExportBusy(true);
+    try {
+      const { blob, filename } = await api.exportProject({
+        project_name: project.title,
+        segments: productionLines.map((line) => {
+          const voice = project.voices.find((item) => item.id === line.voiceId);
+          return {
+            id: line.id,
+            text: line.text,
+            caption: line.caption,
+            voice_name: voice?.name || "",
+            audio_file: line.audioFile,
+            seed: line.usedSeed,
+          };
+        }),
+        project,
+        gap_ms: project.exportSettings.gapMs,
+        include_master: project.exportSettings.includeMaster,
+        include_srt: project.exportSettings.includeSrt,
+        include_vtt: project.exportSettings.includeVtt,
+        include_csv: project.exportSettings.includeCsv,
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify("制作パッケージを書き出しました", "success");
+      setActiveModal(null);
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setExportBusy(false);
+    }
+  }, [notify, productionLines, project, staleOrMissing.length]);
+
+  const queueLiveItem = useCallback((input) => {
+    primePlayback();
+    const item = {
+      id: uid("live"),
+      text: input.text,
+      readings: input.readings,
+      caption: input.caption,
+      voiceId: input.voiceId,
+      profileId: input.profileId,
+      preset: input.preset,
+      status: "queued",
+      audioFile: null,
+      audioFiles: [],
+      duration: null,
+      segmentsReady: 0,
+      segmentsTotal: 1,
+      error: null,
+    };
+    setLiveItems((current) => [item, ...current]);
+    liveQueueRef.current.push(item);
+
+    if (!livePumpingRef.current) {
+      livePumpingRef.current = true;
+      (async () => {
+        while (liveQueueRef.current.length) {
+          const next = liveQueueRef.current.shift();
+          const voice = projectRef.current.voices.find((entry) => next.profileId
+            ? entry.apiProfileId === next.profileId
+            : entry.id === next.voiceId);
+          const generationToken = liveGenerationTokenRef.current;
+          const playbackToken = sequenceTokenRef.current;
+          const stopped = () => liveGenerationTokenRef.current !== generationToken;
+          const generatedAudioFiles = [];
+          try {
+            if (!voice) throw new Error("使用したボイスが見つかりません。ボイスを選んで入力し直してください");
+            const invalid = voicePersistenceError(voice);
+            if (invalid) throw new Error(invalid);
+            const engine = engineForVoice(voice);
+            const segments = await planLiveSegments({
+              text: next.text,
+              readings: next.readings,
+              engine,
+              planSynthesis: api.synthesisPlan,
+            });
+            if (stopped()) continue;
+            if (!segments.length) throw new Error("読み上げ文章を入力してください");
+            setLiveItems((current) => current.map((entry) => entry.id === next.id ? {
+              ...entry,
+              status: "running",
+              segmentsTotal: segments.length,
+            } : entry));
+
+            let seed = voiceSeedForEngine(voice, engine);
+            let totalDuration = 0;
+            let playbackError = null;
+            let autoplay = true;
+
+            const startSegment = async (index) => {
+              const line = createLine({
+                id: `${next.id}-${index + 1}`,
+                text: segments.length === 1 ? next.text : segments[index],
+                caption: next.caption,
+                voiceId: next.voiceId,
+                params: {
+                  ...DEFAULT_PARAMS,
+                  speed: voice.apiSpeed,
+                  cfgScaleText: voice.apiCfgScaleText,
+                  cfgScaleCaption: voice.apiCfgScaleCaption,
+                  cfgScaleSpeaker: voice.apiCfgScaleSpeaker,
+                  quality: next.preset,
+                  numSteps: QUALITY_PRESETS[next.preset].numSteps,
+                  seed,
+                },
+              });
+              if (seed != null) seed = seed === Number.MAX_SAFE_INTEGER ? 0 : seed + 1;
+              const payload = { ...buildPayload(line, voice), synthesis_text: segments[index] };
+              return submitSynthesis(payload, {
+                shouldCancel: stopped,
+                onConnectionWait: (waiting) => {
+                  if (stopped()) return;
+                  setLiveItems((current) => current.map((entry) => entry.id === next.id
+                    ? { ...entry, error: waiting ? JOB_RECONNECT_MESSAGE : null }
+                    : entry));
+                },
+              });
+            };
+
+            await runLiveSegmentPipeline({
+              segmentCount: segments.length,
+              produce: async (index) => {
+                if (stopped()) throw new DOMException("生成をキャンセルしました", "AbortError");
+                const result = await startSegment(index);
+                generatedAudioFiles.push(result.audio_file);
+                if (stopped()) throw new DOMException("生成をキャンセルしました", "AbortError");
+                totalDuration += Number(result.duration || 0);
+                setLiveItems((current) => current.map((entry) => entry.id === next.id ? {
+                  ...entry,
+                  status: "running",
+                  audioFile: generatedAudioFiles[0],
+                  audioFiles: [...generatedAudioFiles],
+                  duration: totalDuration,
+                  segmentsReady: index + 1,
+                } : entry));
+                return result;
+              },
+              consume: async (result) => {
+                if (autoplay && !stopped() && sequenceTokenRef.current === playbackToken) {
+                  try {
+                    const completed = await playAudio(result.audio_file, next.id);
+                    if (!completed) autoplay = false;
+                  } catch (playError) {
+                    playbackError = playError.message;
+                    autoplay = false;
+                  }
+                }
+              },
+            });
+
+            if (stopped()) throw new DOMException("生成をキャンセルしました", "AbortError");
+            setLiveItems((current) => current.map((entry) => entry.id === next.id ? {
+              ...entry,
+              status: "ready",
+              audioFile: generatedAudioFiles[0],
+              audioFiles: [...generatedAudioFiles],
+              duration: totalDuration,
+              segmentsReady: segments.length,
+              error: playbackError,
+            } : entry));
+            if (playbackError) notify(`${playbackError} 発話履歴から再生できます。`, "error");
+          } catch (error) {
+            await releaseAudioFiles(generatedAudioFiles);
+            const cancelled = stopped() || error.name === "AbortError";
+            setLiveItems((current) => current.map((entry) => entry.id === next.id ? {
+              ...entry,
+              status: cancelled ? "cancelled" : "failed",
+              audioFile: null,
+              audioFiles: [],
+              duration: null,
+              segmentsReady: 0,
+              error: cancelled ? null : error.message,
+            } : entry));
+            if (!cancelled) notify(error.message, "error");
+          }
+        }
+        livePumpingRef.current = false;
+      })();
+    }
+  }, [buildPayload, notify, playAudio, primePlayback, releaseAudioFiles, submitSynthesis]);
+
+  const enqueueLive = useCallback((rawText) => {
+    const text = rawText.trim();
+    if (!text) return;
+    const start = Array.from(rawText.slice(0, rawText.length - rawText.trimStart().length)).length;
+    const end = start + Array.from(text).length;
+    queueLiveItem({
+      text,
+      readings: readingsForRange(rawText, liveReadings, start, end),
+      caption: liveCaption,
+      voiceId: liveVoiceId,
+      profileId: projectRef.current.voices.find((voice) => voice.id === liveVoiceId)?.apiProfileId,
+      preset: livePreset,
+    });
+    setLiveInput("");
+    setLiveReadings([]);
+  }, [liveCaption, livePreset, liveReadings, liveVoiceId, queueLiveItem]);
+
+  const replayLiveItem = useCallback(async (item) => {
+    stopPlayback();
+    const token = sequenceTokenRef.current;
+    primePlayback();
+    const audioFiles = item.audioFiles?.length ? item.audioFiles : [item.audioFile].filter(Boolean);
+    try {
+      for (const audioFile of audioFiles) {
+        if (sequenceTokenRef.current !== token) break;
+        const completed = await playAudio(audioFile, item.id);
+        if (!completed) break;
+      }
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  }, [notify, playAudio, primePlayback, stopPlayback]);
+
+  const stopLive = useCallback(() => {
+    liveGenerationTokenRef.current += 1;
+    liveQueueRef.current = [];
+    stopPlayback();
+    setLiveItems((current) => current.map((item) => {
+      if (item.status === "queued") return { ...item, status: "cancelled" };
+      if (item.status === "running") return { ...item, error: "生成の停止を確認しています" };
+      return item;
+    }));
+  }, [stopPlayback]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+      if (event.key === "Escape" && emojiPicker) {
+        event.preventDefault();
+        setEmojiPicker(null);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveProject();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && selectedLine) {
+        event.preventDefault();
+        if (event.shiftKey) playFrom(selectedLine.id);
+        else generateLine(selectedLine.id).catch((error) => notify(error.message, "error"));
+      }
+      if (!editing && event.key === "Escape") stopPlayback();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [emojiPicker, generateLine, notify, playFrom, saveProject, selectedLine, stopPlayback]);
+
+  const updateSelectedParams = (patch) => {
+    if (!selectedLine) return;
+    mutateLine(selectedLine.id, { params: { ...selectedLine.params, ...patch } });
+  };
+
+  const setQuality = (quality) => {
+    const preset = QUALITY_PRESETS[quality];
+    updateSelectedParams({ quality, numSteps: preset.numSteps });
+  };
+
+  const speakingLine = project.lines.find((line) => line.id === speakingLineId) || liveItems.find((line) => line.id === speakingLineId);
+
+  const renderScriptLine = (line, index, sortable = {}) => {
+    const voice = project.voices.find((item) => item.id === line.voiceId) || project.voices[0];
+    const generating = ["queued", "running"].includes(line.status);
+    const canGenerate = line.text.trim() && canGenerateVoice(voice);
+    const canPlay = line.audioFile && !line.stale;
+    const selected = selectedLineId === line.id;
+    const speaking = speakingLineId === line.id;
+    const overlay = Boolean(sortable.overlay);
+    return (
+      <article
+        {...(sortable.containerProps || {})}
+        className={`script-line ${selected ? "selected" : ""} ${speaking ? "speaking" : ""} ${sortable.isDragging ? "sortable-source-hidden" : ""} ${sortable.isSorting ? "sorting" : ""} ${overlay ? "sortable-overlay-item" : ""}`}
+        aria-hidden={overlay || undefined}
+        onClick={overlay ? undefined : () => { setSelectedLineId(line.id); setSelectedVoiceId(voice.id); }}
+      >
+        <button
+          {...(sortable.handleProps || {})}
+          className="drag-handle"
+          type="button"
+          aria-label={`${index + 1}行目を並び替え`}
+          title="ドラッグして並び替え"
+          tabIndex={overlay ? -1 : undefined}
+        ><DotsSixVertical size={20} /></button>
+        <span className="line-number">{speaking ? <SpeakerHigh size={21} weight="fill" /> : index + 1}</span>
+        <div className="line-content">
+          <div className="text-editor-shell">
+            <IrodoriTagTextarea
+              enabled={!overlay && model.irodori_version === 5 && !isDrama3Voice(voice)}
+              ref={overlay ? undefined : (node) => {
+                if (node) lineTextRefs.current.set(line.id, node);
+                else lineTextRefs.current.delete(line.id);
+              }}
+              value={line.text}
+              rows={Math.max(1, Math.min(3, Math.ceil((line.text.length || 1) / 42)))}
+              placeholder="読み上げる文章を入力"
+              readOnly={overlay}
+              tabIndex={overlay ? -1 : undefined}
+              onValueChange={(text) => mutateLine(line.id, { text })}
+              onSelect={(event) => rememberTextSelection(`line:${line.id}`, event.currentTarget)}
+              onKeyUp={(event) => rememberTextSelection(`line:${line.id}`, event.currentTarget)}
+              onClick={(event) => {
+                event.stopPropagation();
+                rememberTextSelection(`line:${line.id}`, event.currentTarget);
+              }}
+            />
+            {!(model.irodori_version === 5 && !isDrama3Voice(voice)) && <button
+              type="button"
+              className="emoji-trigger"
+              title="演技記号を挿入"
+              aria-label="演技記号を挿入"
+              aria-haspopup="dialog"
+              tabIndex={overlay ? -1 : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => openEmojiPicker(event, { kind: "line", id: line.id })}
+            ><Smiley size={21} /></button>}
+          </div>
+          <div className="line-meta">
+            <label
+              className="voice-chip voice-chip-select"
+              title="この行のボイスを変更"
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <i style={{ backgroundColor: voice.color }} />
+              <select
+                value={voice.id}
+                aria-label={`${index + 1}行目のボイス`}
+                disabled={line.status === "running"}
+                tabIndex={overlay ? -1 : undefined}
+                onChange={(event) => changeLineVoice(line.id, event.target.value)}
+              >
+                {project.voices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              <CaretDown size={12} aria-hidden="true" />
+            </label>
+            <StatusBadge line={line} />
+            {(line.readings || []).length > 0 && <span className="reading-count">読み {line.readings.length}件</span>}
+            {(line.takes || []).length > 1 && <div className="take-selector" role="group" aria-label={`${index + 1}行目のテイク`}>
+              <span>テイク</span>
+              {(line.takes || []).map((take, takeIndex) => (
+                <button
+                  type="button"
+                  key={take.id}
+                  className={`${take.id === line.selectedTakeId ? "active" : ""} ${take.stale ? "stale" : ""}`}
+                  aria-label={`テイク${takeIndex + 1}${take.stale ? "、旧設定" : ""}`}
+                  aria-pressed={take.id === line.selectedTakeId}
+                  title={`テイク${takeIndex + 1} · ${formatDuration(take.duration)}${take.stale ? " · 変更前の設定" : ""}`}
+                  disabled={line.status === "running"}
+                  tabIndex={overlay ? -1 : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    chooseLineTake(line.id, take.id);
+                  }}
+                >{takeIndex + 1}</button>
+              ))}
+            </div>}
+            {line.duration && <span>{formatDuration(line.duration)}</span>}
+            {line.generationSeconds && <span>生成 {line.generationSeconds.toFixed(2)}秒</span>}
+            {line.error && <span className="line-error">{line.error}</span>}
+          </div>
+        </div>
+        <div className="line-actions">
+          <IconButton label="複製" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); mutateProject((current) => ({ ...current, lines: duplicateLine(current.lines, line.id) })); }}><Copy size={18} /></IconButton>
+          <IconButton label="読み注釈を編集" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); openAnnotationEditor(line); }} disabled={overlay || line.status === "running"}><ListNumbers size={18} /></IconButton>
+          <IconButton label="最大4件の候補テイクを生成" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); generateLineCandidates(line.id); }} disabled={overlay || !canGenerate || generating || (line.takes || []).length >= 4}><Queue size={18} /></IconButton>
+          <IconButton label="現在の設定で新しいテイクを作る" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); regenerateLine(line.id); }} disabled={overlay || !canGenerate || generating}><ArrowsClockwise size={18} /></IconButton>
+          <IconButton label={canPlay ? "再生" : "生成して再生"} tabIndex={overlay ? -1 : undefined} tone="play" onClick={(event) => { event.stopPropagation(); playLine(line.id); }} disabled={overlay || (!canGenerate && !canPlay) || generating}>
+            {line.status === "running" ? <SpinnerGap className="spin" size={19} /> : <Play size={19} weight="fill" />}
+          </IconButton>
+          <a className={`icon-button quiet ${line.audioFile ? "" : "disabled"}`} tabIndex={overlay ? -1 : undefined} title="WAVを保存" aria-label="WAVを保存" href={line.audioFile ? audioUrl(line.audioFile) : undefined} download><DownloadSimple size={19} /></a>
+          <IconButton label="削除" tabIndex={overlay ? -1 : undefined} tone="danger" onClick={(event) => { event.stopPropagation(); removeLine(line.id); }} disabled={project.lines.length === 1}><Trash size={18} /></IconButton>
+        </div>
+      </article>
+    );
+  };
+
+  const catalogEntries = modelCatalog.length > 0
+    ? modelCatalog
+    : (bootstrap?.model_catalog || []);
+  // Catalog IDs are the stable UI identity.  The source/path is only the
+  // loader locator and changes when a catalog model is installed locally.
+  const selectedCatalogEntry = findCatalogEntry(catalogEntries, modelSettings);
+  const hasCustomModelSelection = Boolean(modelSettings.checkpoint && !selectedCatalogEntry);
+  const modelSelectValue = selectedCatalogEntry?.id || (hasCustomModelSelection ? "__custom__" : "");
+
+  return (
+    <div className="app-shell">
+      <audio ref={audioRef} preload="auto" />
+      <header className="topbar">
+        <div className="brand-block">
+          <span className="brand-mark"><Waveform size={25} weight="bold" /></span>
+          <div><strong>Irodori Studio</strong><small>LOCAL PRODUCTION CONSOLE</small></div>
+        </div>
+        <nav className="view-switcher" aria-label="主要ビュー">
+          <button className={view === "script" ? "active" : ""} onClick={() => setView("script")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><FileText size={18} />生成</button>
+          <button className={view === "tags" ? "active" : ""} onClick={() => {setTagTarget(null);setView("tags");}} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><ListNumbers size={18} />演技タグ</button>
+          <button className={view === "voices" ? "active" : ""} onClick={() => setView("voices")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><UserSound size={18} />ボイス</button>
+          <button className={view === "training" ? "active" : ""} onClick={() => { setTrainingMode("overview"); setView("training"); }} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><GraduationCap size={18} />学習</button>
+        </nav>
+        <div className="top-actions">
+          <button className={`secondary-view-button ${view === "live" ? "active" : ""}`} onClick={() => setView("live")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><Broadcast size={17} />ライブ読み上げ</button>
+          {view === "training" ? <span className="recorder-local-pill"><GraduationCap size={18} /><span><small>TRAINING WORKSPACE</small><strong>学習済みモデルを管理</strong></span></span> : <>
+            <button className={`model-pill ${model.loaded ? "loaded" : ""}`} onClick={() => setActiveModal("model")} aria-label="ベースモデルを設定" disabled={recorderRecording}>
+              <span className="model-state" />
+              <span><small>{connection === "offline" ? "ベースモデル · API OFFLINE" : "ベースモデル"}</small><strong>{model.loaded ? model.name : "ベースモデルを選択"}</strong></span>
+              <CaretDown size={16} />
+            </button>
+            <span className="queue-indicator"><Queue size={18} /><strong>{queueCount}</strong></span>
+          </>}
+          {(view === "script" || view === "live") && <>
+            <IconButton label="プロジェクト管理" onClick={openProjectsModal} disabled={recorderRecording}><FolderOpen size={20} /></IconButton>
+            <IconButton label="プロジェクトを保存" onClick={saveProject} disabled={recorderRecording || projectBusy}><FloppyDisk size={20} /></IconButton>
+          </>}
+          <IconButton className="global-voice-button" label="ボイスライブラリ" onClick={() => openVoiceLibrary()} disabled={recorderRecording}><UserSound size={21} /></IconButton>
+          <IconButton label="設定と診断" onClick={openSettingsModal} disabled={recorderRecording}><GearSix size={20} /></IconButton>
+        </div>
+      </header>
+
+      {view === "script" ? (
+        <main className="workspace">
+          <aside className="script-sidebar">
+            <div className="project-heading">
+              <label>PROJECT</label>
+              <div className="project-title-row">
+                <strong>{project.title}</strong>
+                <IconButton label="プロジェクト名を変更" onClick={() => openProjectRename()}><PencilSimple size={17} /></IconButton>
+              </div>
+              <div className="project-metrics">
+                <span><ListNumbers size={17} />{project.lines.length}行</span>
+                <span><Clock size={17} />{formatDuration(projectSeconds)}</span>
+                <span><Check size={17} />{generatedCount}/{project.lines.length}</span>
+              </div>
+            </div>
+            <div className="sidebar-actions">
+              <button onClick={() => setActiveModal("import")}><UploadSimple size={18} />文章をまとめて追加</button>
+            </div>
+            <div className="sidebar-voice">
+              <span>既定のボイス</span>
+              <VoiceSelect voices={project.voices} value={selectedVoiceId} onChange={setSelectedVoiceId} label="台本へ追加する既定のボイス" />
+            </div>
+          </aside>
+
+          <section className="script-stage">
+            <div className="stage-toolbar">
+              <div>
+                <span className="eyebrow">SCRIPT TIMELINE</span>
+                <h1>読み上げ台本</h1>
+              </div>
+              <div className="transport-controls">
+                <PlaybackAudioControls
+                  devices={audioOutputs}
+                  outputDeviceId={audioOutputPreference.deviceId}
+                  outputStatus={audioOutputStatus}
+                  onOutputChange={chooseAudioOutput}
+                  volume={playbackVolume}
+                  onVolumeChange={updatePlaybackVolume}
+                />
+                <button className="secondary-button" onClick={generateAllMissing} disabled={!canGenerateMissing || queueCount > 0}><MagicWand size={19} />未生成を作る</button>
+                {sequenceActive || speakingLineId ? (
+                  <button className="stop-button" onClick={stopPlayback}><Stop size={19} weight="fill" />停止</button>
+                ) : (
+                  <button className="play-from-button" onClick={() => selectedLine && playFrom(selectedLine.id)} disabled={!selectedLine}><Play size={19} weight="fill" />ここから連続再生</button>
+                )}
+              </div>
+            </div>
+
+            <div className="line-list">
+              <GenerationVoiceCard
+                voice={generationVoice}
+                onConfigure={() => openVoiceLibrary(generationVoice?.id || selectedVoiceId)}
+              />
+              <SortableList
+                items={project.lines}
+                label="読み上げ台本"
+                onReorder={(lines) => mutateProject((current) => ({ ...current, lines }))}
+                renderItem={renderScriptLine}
+                renderOverlay={(line, index) => renderScriptLine(line, index, { overlay: true })}
+              />
+              <button className="add-line-card" onClick={() => addLine(selectedLineId)}><Plus size={19} />選択行の下に追加</button>
+            </div>
+            <IconButton
+              className="script-export-fab"
+              label="制作ファイルを書き出す"
+              tone="primary"
+              onClick={() => setActiveModal("export")}
+            >
+              <Export size={23} />
+            </IconButton>
+          </section>
+        </main>
+      ) : view === "live" ? (
+        <main className="live-workspace">
+          <section className="live-console">
+              <div className="live-header">
+              <div><span className="eyebrow">LIVE READ-ALOUD</span><div className="heading-with-help"><h1>ライブ読み上げ</h1><ClickHelp label="ライブ読み上げ">入力した文章を順番に生成し、完成したものから自動再生します。</ClickHelp></div></div>
+              <div className="live-header-actions">
+                <div className="live-audio-controls">
+                  <PlaybackAudioControls
+                    devices={audioOutputs}
+                    outputDeviceId={audioOutputPreference.deviceId}
+                    outputStatus={audioOutputStatus}
+                    onOutputChange={chooseAudioOutput}
+                    volume={playbackVolume}
+                    onVolumeChange={updatePlaybackVolume}
+                  />
+                </div>
+                <button className="stop-button" onClick={stopLive}><Stop size={19} weight="fill" />読み上げを停止</button>
+              </div>
+            </div>
+            <div className="live-composer">
+              <div className="live-options">
+                <div className="live-voice-option"><span>使用するボイス</span><VoiceSelect voices={project.voices} value={liveVoiceId} onChange={setLiveVoiceId} label="ライブ読み上げに使用するボイス" /></div>
+                <div className="preset-tabs">{Object.entries(QUALITY_PRESETS).slice(0, 3).map(([key, preset]) => <button key={key} className={livePreset === key ? "active" : ""} onClick={() => setLivePreset(key)}>{preset.label}<small>{preset.numSteps} steps</small></button>)}</div>
+              </div>
+              <div className="live-text-editor">
+                <IrodoriTagTextarea
+                  enabled={model.irodori_version === 5 && !isDrama3Voice(project.voices.find(v=>v.id===liveVoiceId))}
+                  ref={liveTextRef}
+                  value={liveInput}
+                  onValueChange={setLiveInput}
+                  onSelect={(event) => rememberTextSelection("live", event.currentTarget)}
+                  onKeyUp={(event) => rememberTextSelection("live", event.currentTarget)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    if (canGenerateLive) enqueueLive(liveInput);
+                  }}
+                  placeholder="今すぐ読ませる文章を入力。Enterでキューへ、Shift+Enterで改行。"
+                  autoFocus
+                />
+                {!(model.irodori_version === 5 && !isDrama3Voice(project.voices.find(v=>v.id===liveVoiceId))) && <button
+                  type="button"
+                  className="emoji-trigger"
+                  title="演技記号を挿入"
+                  aria-label="演技記号を挿入"
+                  aria-haspopup="dialog"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={(event) => openEmojiPicker(event, { kind: "live" })}
+                ><Smiley size={23} /></button>}
+                <button
+                  type="button"
+                  className="emoji-trigger reading-trigger"
+                  title="読み注釈を編集"
+                  aria-label="読み注釈を編集"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={openLiveAnnotationEditor}
+                ><ListNumbers size={21} /></button>
+              </div>
+              <CaptionPresetButtons value={liveCaption} onChange={setLiveCaption} disabled={!model.use_caption_condition} />
+              <div className="live-submit-row"><span><Lightning size={18} weight="fill" />Enterで読み上げキューへ追加</span><button onClick={() => enqueueLive(liveInput)} disabled={!liveInput.trim() || !canGenerateLive}><MicrophoneStage size={20} />読み上げる</button></div>
+            </div>
+            <div className="live-history">
+              <header><strong>読み上げ履歴</strong><span>{liveItems.length}件</span></header>
+              {liveItems.length === 0 ? <div className="empty-live"><Broadcast size={32} /><strong>読み上げキューは空です</strong><span>上の入力欄から最初のメッセージを送ってください。</span></div> : liveItems.map((item) => (
+                <article key={item.id} className={speakingLineId === item.id ? "speaking" : ""}>
+                  <span className="live-state">{item.status === "running" ? <SpinnerGap className="spin" size={18} /> : item.status === "ready" ? <Check size={18} /> : item.status === "failed" ? <WarningCircle size={18} /> : <Queue size={18} />}</span>
+                  <div><strong>{item.text}</strong><small>{QUALITY_PRESETS[item.preset]?.label} · {formatDuration(item.duration)}{item.segmentsTotal > 1 ? ` · ${item.segmentsReady || 0}/${item.segmentsTotal} セグメント` : ""}</small>{item.error && <small className="line-error">{item.error}</small>}</div>
+                  {item.status === "ready" && item.audioFile && <IconButton label="もう一度再生" onClick={() => replayLiveItem(item)}><Play size={18} weight="fill" /></IconButton>}
+                  {["failed", "cancelled"].includes(item.status) && <IconButton label="もう一度生成" onClick={() => queueLiveItem(item)}><ArrowsClockwise size={18} /></IconButton>}
+                </article>
+              ))}
+            </div>
+          </section>
+          <aside className="live-side-panel">
+            <div className="on-air-card"><span className="on-air-dot" /><small>LIVE OUTPUT</small><strong>{speakingLine ? "読み上げ中" : "待機中"}</strong><p>{speakingLine?.text || "読み上げ待機中です"}</p></div>
+            <div className="hotkey-card"><h3>ライブ読み上げショートカット</h3><dl><div><dt>Enter</dt><dd>キューへ追加</dd></div><div><dt>Shift + Enter</dt><dd>改行</dd></div><div><dt>Esc</dt><dd>再生停止</dd></div></dl></div>
+            <div className="system-card"><h3>エンジン</h3><p><Cpu size={18} />{model.cuda?.name || model.model_device || "未接続"}</p><p><HardDrive size={18} />{model.cuda ? `${model.cuda.allocated_gb} GB 使用中` : "GPU情報なし"}</p><p><Queue size={18} />{queueCount}件を処理中</p></div>
+          </aside>
+        </main>
+      ) : view === "tags" ? (
+        <TagWorkspace key={tagTarget?.id || "catalog"} initialText={tagTarget?.text || ""} initialDirection={tagTarget?.caption || ""} notify={notify} onApply={tagTarget ? (text) => {
+          const line=projectRef.current.lines.find(item=>item.id===tagTarget.id);
+          if(!line || line.text!==tagTarget.text){notify("元の行が変更されたため適用できません","error");return;}
+          mutateLine(line.id,{text});setTagTarget(null);setView("script");notify("演技タグを適用しました","success");
+        } : undefined}/>
+      ) : view === "voices" ? (
+        <VoiceWorkspace
+          voices={project.voices}
+          selectedVoiceId={selectedVoiceId}
+          trainedModels={trainedModels}
+          voiceSaveState={voiceSaveState}
+          serverVoiceProfiles={serverVoiceProfiles}
+          runtimeCapabilities={model.loaded ? model : null}
+          onSelectVoice={setSelectedVoiceId}
+          onCreateVoice={createVoice}
+          onUpdateVoice={updateVoiceById}
+          onChangeThumbnail={changeVoiceThumbnail}
+          onRenameVoice={renameVoiceById}
+          onDeleteVoice={deleteVoiceById}
+          onReorderVoices={commitVoiceOrder}
+          onSave={() => persistVoiceLibrary({ announce: true })}
+          onAddTrainedModel={useTrainedSpeakerModel}
+          onApplyTrainedModel={applyTrainedLoraModel}
+          onChoosePath={choosePath}
+          notify={notify}
+        />
+      ) : (
+        <TrainingWorkspace
+          bootstrap={bootstrap}
+          notify={notify}
+          onModelUnloaded={() => setModel({ loaded: false })}
+          voices={project.voices}
+          mode={trainingMode}
+          onModeChange={setTrainingMode}
+          onRecordingStateChange={setRecorderRecording}
+          onUseTrainedModel={useTrainedSpeakerModel}
+          onApplyTrainedModel={applyTrainedLoraModel}
+          datasetId={learningDatasetId}
+          onDatasetIdChange={setLearningDatasetId}
+          playbackVolume={playbackVolume}
+          outputDeviceId={audioOutputPreference.deviceId}
+        />
+      )}
+
+      {view === "script" && selectedLine && (
+        <section className="inspector">
+          <div className="inspector-title">
+            <div><SlidersHorizontal size={19} /><span>選択中の行を調整</span><strong>{project.lines.findIndex((line) => line.id === selectedLine.id) + 1}行目</strong></div>
+            <div className="quality-presets">{Object.entries(QUALITY_PRESETS).map(([key, preset]) => <span className="quality-preset-option" key={key}><button className={selectedLine.params.quality === key ? "active" : ""} onClick={() => setQuality(key)} disabled={selectedLineIsDrama3}><span>{preset.short}</span>{preset.label}</button><ClickHelp label={`${preset.label}プリセット`}>{selectedLineIsDrama3 ? "Drama3ではステップ数ではなくサンプリング設定を使います。" : preset.description}</ClickHelp></span>)}</div>
+          </div>
+          {selectedLineIsDrama3 && <p className="engine-compatibility-note" role="note">Drama3のボイスを使用中です。Irodori専用の話速・ステップ数・CFG・caption・詳細設定は保存値を保持したまま無効化されます。</p>}
+          <div className="parameter-grid">
+            <LabeledSlider label="話速" value={selectedLine.params.speed.toFixed(2)} min={0.5} max={1.5} step={0.05} onChange={(value) => updateSelectedParams({ speed: value })} disabled={selectedLineIsDrama3} />
+            <LabeledSlider label="ステップ数" value={selectedLine.params.numSteps} min={1} max={80} step={1} onChange={(value) => updateSelectedParams({ numSteps: value, quality: "custom" })} disabled={selectedLineIsDrama3} />
+            <LabeledSlider label="テキスト忠実度 (CFG)" value={selectedLine.params.cfgScaleText.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleText: value })} disabled={selectedLineIsDrama3} />
+            <LabeledSlider label="声の寄せ (CFG)" value={selectedLine.params.cfgScaleSpeaker.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleSpeaker: value })} disabled={selectedLineIsDrama3 || !model.use_speaker_condition} />
+            <LabeledSlider label={model.irodori_version === 5 ? "声質 (CFG)" : "Voice Design (CFG)"} value={selectedLine.params.cfgScaleCaption.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleCaption: value })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} />
+            <label className={`seed-control ${selectedLineIsDrama3 ? "disabled" : ""}`}><span>シード</span><div><input type="number" value={selectedLine.params.seed ?? ""} placeholder="ランダム" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ seed: event.target.value === "" ? null : Number(event.target.value) })} /><IconButton label="ランダムシード" onClick={() => updateSelectedParams({ seed: Math.floor(Math.random() * 2_147_483_647) })} disabled={selectedLineIsDrama3}><ArrowsClockwise size={17} /></IconButton></div></label>
+          </div>
+          <div className="caption-row">
+            <div className="caption-control">
+              <div className="caption-label-help"><label htmlFor="selected-line-caption"><span>{model.irodori_version === 5 ? "Style Caption（演技・話し方）" : "Voice Design caption"}</span><input id="selected-line-caption" value={selectedLine.caption} placeholder="例：落ち着いた優しい声で、ゆっくり話す" onChange={(event) => mutateLine(selectedLine.id, { caption: event.target.value })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} /></label><ClickHelp label="Voice Design caption">{selectedLineIsDrama3 ? "Drama3では本文中の [タグ] を使います。保存済みcaptionは残ります。" : "読み上げ文ではなく、声の感情・雰囲気・演技を指示します。"}</ClickHelp></div>
+              {model.irodori_version === 5 && !selectedLineIsDrama3 && <div className="caption-control">
+                {(!selectedLineVoice || selectedLineVoice.sourceType === "none") && <label>Voice Caption（声質）<input value={selectedLine.voiceCaption ?? ""} maxLength={1000} onChange={(e) => mutateLine(selectedLine.id, { voiceCaption: e.target.value })} placeholder="例：落ち着いた柔らかい女性の声" /></label>}
+                <label>生成尺（秒・空欄で自動）<input type="number" min={0.1} max={60} step={0.1} value={selectedLine.seconds ?? ""} onChange={(e) => mutateLine(selectedLine.id, { seconds: e.target.value === "" ? null : Math.min(60, Math.max(0.1, Number(e.target.value))) })} /></label>
+                <label>続き生成：先行音声のローカルパス<input value={selectedLine.continuationWav ?? ""} onChange={(e) => mutateLine(selectedLine.id, { continuationWav: e.target.value })} placeholder="D:\\Audio\\previous.wav" /></label>
+                <label>先行音声の文字起こし<input value={selectedLine.originalText ?? ""} onChange={(e) => mutateLine(selectedLine.id, { originalText: e.target.value })} placeholder="先行音声の台詞" /></label>
+                <div className="parameter-grid"><LabeledSlider label="演技 (Style CFG)" value={(selectedLine.params.cfgScaleStyle ?? 5).toFixed(1)} min={0} max={10} step={0.1} onChange={value=>updateSelectedParams({cfgScaleStyle:value})}/><LabeledSlider label="タグ (Tag CFG)" value={(selectedLine.params.cfgScaleTag ?? 5).toFixed(1)} min={0} max={10} step={0.1} onChange={value=>updateSelectedParams({cfgScaleTag:value})}/></div>
+                <button type="button" className="secondary-button" disabled={!selectedLine.text.trim()} onClick={()=>{setTagTarget({id:selectedLine.id,text:selectedLine.text,caption:selectedLine.caption});setView("tags");}}><MagicWand size={17}/>LLMで演技タグを提案</button>
+                <p>台詞内で [gentle] や &lt;whisper&gt;…&lt;/whisper&gt; などの演技タグを利用できます。</p>
+              </div>}
+              <CaptionPresetButtons value={selectedLine.caption} onChange={(caption) => mutateLine(selectedLine.id, { caption })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} />
+            </div>
+            <button className="advanced-toggle" onClick={() => setAdvancedOpen((open) => !open)} disabled={selectedLineIsDrama3} title={selectedLineIsDrama3 ? "Drama3ではIrodori詳細設定を使いません" : undefined}><GearSix size={18} />詳細設定<CaretDown size={16} className={advancedOpen ? "open" : ""} /></button>
+          </div>
+          {advancedOpen && <div className="advanced-panel"><label>CFG方式<select value={selectedLine.params.cfgGuidanceMode} disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ cfgGuidanceMode: event.target.value })}><option value="independent">Independent</option><option value="joint">Joint</option><option value="alternating">Alternating</option></select></label><label>時間スケジュール<select value={selectedLine.params.tScheduleMode} disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ tScheduleMode: event.target.value })}><option value="linear">Linear</option><option value="sway">Sway</option></select></label><label>Truncation<input type="number" step="0.05" value={selectedLine.params.truncationFactor ?? ""} placeholder="無効" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ truncationFactor: event.target.value === "" ? null : Number(event.target.value) })} /></label><label>Speaker KV Scale<input type="number" step="0.1" value={selectedLine.params.speakerKvScale ?? ""} placeholder="無効" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ speakerKvScale: event.target.value === "" ? null : Number(event.target.value) })} /></label></div>}
+        </section>
+      )}
+
+      {speakingLine && <div className="now-speaking"><div><span><SpeakerHigh size={19} weight="fill" />NOW SPEAKING</span><strong>{speakingLine.text}</strong></div><IconButton label="停止" onClick={stopPlayback}><X size={20} /></IconButton></div>}
+      {toast && <div className={`toast ${toast.tone}`} key={toast.id}>{toast.tone === "error" ? <WarningCircle size={20} /> : <Check size={20} />}{toast.message}</div>}
+      <EmojiPicker picker={emojiPicker} expanded={emojiExpanded} onExpandedChange={setEmojiExpanded} onSelect={insertEmoji} onClose={() => setEmojiPicker(null)} />
+
+      {activeModal === "model" && <Modal title="ベースモデル" eyebrow="BASE MODEL · LOCAL RUNTIME" onClose={() => setActiveModal(null)} wide>
+        <div className="model-layout">
+          <section className="form-stack">
+            <div className="model-field-with-help">
+            <label htmlFor="base-model-select">
+              <span>ベースモデル</span>
+              <select
+                id="base-model-select"
+                value={modelSelectValue}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const entry = catalogEntries.find((item) => item.id === value);
+                  if (entry) {
+                    selectCatalogModel(entry);
+                  } else if (value === "") {
+                    setModelSettings((current) => ({ ...current, checkpoint: "", localPath: "" }));
+                  }
+                }}
+              >
+                <option value="">モデルを選択してください</option>
+                {catalogEntries.map((entry) => (
+                  <option key={entry.id} value={entry.id} disabled={entry.supported === false || entry.available === false || entry.status === "error"}>
+                    {entry.name || entry.id}{isDrama3CatalogEntry(entry) ? " · Drama3" : entry.tier === "community" ? " · コミュニティ提供" : ""} · {entry.cached ? "キャッシュ済み" : entry.installed ? "ローカル" : entry.available ? "利用可能" : entry.status || "Hugging Face"}{entry.supported === false || entry.available === false || entry.status === "error" ? "（非対応）" : ""}
+                  </option>
+                ))}
+                {hasCustomModelSelection && (
+                  <option value="__custom__">カスタムモデル · {modelSettings.checkpoint}</option>
+                )}
+              </select>
+              {selectedCatalogEntry && !selectedCatalogEntry.supported && (
+                <p className="model-compatibility" role="alert">
+                  <WarningCircle size={16} />
+                  {selectedCatalogEntry.compatibility_message || "このモデルは現在の環境では利用できません"}
+                </p>
+              )}
+            </label>
+            <ClickHelp label="ベースモデル">台本生成とライブ読み上げの土台になるIrodori-TTSモデルを選択します。学習済みボイスとは別の設定です。</ClickHelp>
+            </div>
+            <details className="custom-model-settings">
+              <summary>詳細設定 · カスタムRepository / ローカルチェックポイント</summary>
+              <label>
+                <span>Hugging Face Repository またはチェックポイント</span>
+                <input
+                  value={modelSettings.localPath ? "" : modelSettings.checkpoint || ""}
+                  placeholder="Aratako/Irodori-TTS-v4.1-Small"
+                  onChange={(event) => setModelSettings((current) => ({
+                    ...current,
+                    checkpoint: event.target.value,
+                    localPath: "",
+                  }))}
+                />
+              </label>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => choosePath("checkpoint", false, ([path]) => setModelSettings((current) => ({
+                  ...current,
+                  checkpoint: path,
+                  localPath: path,
+                })))}
+              >
+                <FolderOpen size={18} />ローカルチェックポイントを選択
+              </button>
+            </details>
+            {modelSettings.engine === DRAMA3_ENGINE && <label className="drama3-runtime-inline"><span>Drama3 runtime path（任意）</span><input value={drama3RuntimePath} placeholder="空欄: backendの既定値" onChange={(event) => setDrama3RuntimePath(event.target.value)} onBlur={() => updateDrama3RuntimePath(drama3RuntimePath)} /><small>Drama3のGGUF runtimeはIrodoriの設定と別に保持します。</small></label>}
+            {modelSettings.engine === DRAMA3_ENGINE && <p className="model-selection-warning">Drama3ではIrodoriの話速・ステップ数・caption・CFG・LoRA・duration・speaker条件は無効です。保存済みのIrodori値は保持されます。</p>}
+            <div className="form-grid"><label><span>モデルデバイス</span><select value={modelSettings.modelDevice} disabled={modelSettings.engine === DRAMA3_ENGINE} title={modelSettings.engine === DRAMA3_ENGINE ? "Drama3 runtime側の設定を使用します" : undefined} onChange={(event) => setModelSettings({ ...modelSettings, modelDevice: event.target.value })}>{(bootstrap?.devices || ["cuda", "cpu"]).map((device) => <option key={device}>{device}</option>)}</select></label><label><span>モデル精度</span><select value={modelSettings.modelPrecision} disabled={modelSettings.engine === DRAMA3_ENGINE} title={modelSettings.engine === DRAMA3_ENGINE ? "Drama3 runtime側の設定を使用します" : undefined} onChange={(event) => setModelSettings({ ...modelSettings, modelPrecision: event.target.value })}>{(bootstrap?.precisions?.[modelSettings.modelDevice] || ["fp32", "bf16"]).map((precision) => <option key={precision}>{precision}</option>)}</select></label><label><span>Codecデバイス</span><select value={modelSettings.codecDevice} disabled={modelSettings.engine === DRAMA3_ENGINE} title={modelSettings.engine === DRAMA3_ENGINE ? "Drama3 runtime側の設定を使用します" : undefined} onChange={(event) => setModelSettings({ ...modelSettings, codecDevice: event.target.value })}>{(bootstrap?.devices || ["cuda", "cpu"]).map((device) => <option key={device}>{device}</option>)}</select></label><label><span>Codec精度</span><select value={modelSettings.codecPrecision} disabled={modelSettings.engine === DRAMA3_ENGINE} title={modelSettings.engine === DRAMA3_ENGINE ? "Drama3 runtime側の設定を使用します" : undefined} onChange={(event) => setModelSettings({ ...modelSettings, codecPrecision: event.target.value })}>{(bootstrap?.precisions?.[modelSettings.codecDevice] || ["fp32", "bf16"]).map((precision) => <option key={precision}>{precision}</option>)}</select></label></div>
+            <div className="modal-actions"><button className="secondary-button" onClick={async () => { await api.unloadModel(); setModel({ loaded: false }); }} disabled={!model.loaded || modelLoading}>アンロード</button><button className="primary-button" onClick={handleLoadModel} disabled={modelLoading || !modelSettings.checkpoint || Boolean(selectedCatalogEntry && (selectedCatalogEntry.supported === false || selectedCatalogEntry.available === false || selectedCatalogEntry.status === "error"))} title={selectedCatalogEntry && (selectedCatalogEntry.supported === false || selectedCatalogEntry.available === false || selectedCatalogEntry.status === "error") ? selectedCatalogEntry.compatibility_message || selectedCatalogEntry.error || "このモデルは現在の環境では利用できません" : undefined}>{modelLoading ? <SpinnerGap className="spin" size={20} /> : <Cpu size={20} />}{modelLoading ? "ロード中…" : "ベースモデルをロード"}</button></div>
+          </section>
+          <aside className="runtime-summary"><span className={`runtime-icon ${model.loaded ? "loaded" : ""}`}><Cpu size={30} /></span><small>{model.loaded ? "READY" : "NOT LOADED"}</small><h3>{model.loaded ? model.name : "ベースモデル未選択"}</h3>{model.loaded ? <dl><div><dt>Parameters</dt><dd>{model.parameter_count ? `${(model.parameter_count / 1e6).toFixed(0)}M` : "—"}</dd></div><div><dt>Voice Design</dt><dd>{model.use_caption_condition ? "対応" : "非対応"}</dd></div><div><dt>Speaker</dt><dd>{model.use_speaker_condition ? "対応" : "非対応"}</dd></div><div><dt>Duration</dt><dd>{model.use_duration_predictor ? "自動" : "固定"}</dd></div><div><dt>VRAM</dt><dd>{model.cuda ? `${model.cuda.allocated_gb} GB` : "—"}</dd></div></dl> : <p>チェックポイントと実行デバイスを選び、ベースモデルをメモリへロードしてください。</p>}</aside>
+        </div>
+      </Modal>}
+
+      {activeModal === "import" && <Modal title="文章を台本へ取り込む" eyebrow="TEXT IMPORT" onClose={() => { setImportPreview(null); setActiveModal(null); }}>
+        <div className="modal-help-row"><ClickHelp label="文章を台本へ取り込む">TXT / Markdownを読み込み、内容を確認してから1行1単位で追加します。DOCX / PDFは別の依存構成で対応予定です。</ClickHelp></div>
+        <label className="inline-file-button"><UploadSimple size={18} />{importFileBusy ? "読み込み中…" : "TXT / Markdownを選択"}<input type="file" accept=".txt,.md,text/plain,text/markdown" onChange={handleImportFile} disabled={importFileBusy} hidden /></label>
+        <textarea className="large-textarea" rows="12" value={importText} onChange={(event) => { setImportText(event.target.value); setImportPreview(null); }} placeholder={'最初の文章を入力します。\n次の文章は改行して入力します。'} />
+        <div className="import-preview-summary"><strong>{(importPreview?.lines || splitImportedText(importText).map((line) => line.text)).length}行</strong><span>プレビュー後に確定します</span></div>
+        {importPreview?.warnings?.length > 0 && <ul className="modal-description">{importPreview.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
+        <div className="modal-actions"><button className="secondary-button" onClick={() => { setImportPreview(null); setActiveModal(null); }}>キャンセル</button><button className="primary-button" onClick={() => { const lines = splitImportedText(importPreview ? toImportedText(importPreview) : importText, { voiceId: selectedVoiceId || project.voices[0]?.id }); if (lines.length) { mutateProject((current) => ({ ...current, lines: [...current.lines, ...lines] })); setSelectedLineId(lines[0].id); setImportText(""); setImportPreview(null); setActiveModal(null); notify(`${lines.length}行を追加しました`, "success"); } }} disabled={!importText.trim() || importFileBusy}><Plus size={19} />台本へ追加</button></div>
+      </Modal>}
+
+      {activeModal === "annotations" && annotationTarget && <Modal title="読み注釈" eyebrow="READING ANNOTATIONS" onClose={() => { setAnnotationTarget(null); setAnnotationDetected([]); setActiveModal(null); }} wide>
+        <div className="modal-help-row"><ClickHelp label="読み注釈">表示原文は変更せず、選択した読みだけを合成時に適用します。</ClickHelp></div>
+        <p className="modal-description annotation-warning">文章を編集すると一致しない注釈は自動で破棄されます。</p>
+        <div className="annotation-source-preview">{annotationTarget.text}</div>
+        {annotationBusy ? <div className="empty-state"><SpinnerGap className="spin" size={24} />候補を検出しています…</div> : annotationDetected.length === 0 ? <div className="empty-state"><ListNumbers size={28} />候補はありません。数字・日付・時刻などを含む文章を確認してください。</div> : <div className="annotation-list">{annotationDetected.map((annotation, index) => <div className="annotation-row" key={`${annotation.start}-${annotation.end}-${annotation.surface}`}><div><strong>{annotation.surface}</strong><small>{annotation.kind === "heteronym" ? "同形異音" : annotation.kind === "numeric" ? "数字・単位" : "英単語"} · {annotation.start}–{annotation.end}</small></div><select aria-label={`${annotation.surface}の読み候補`} value={annotationChoices[index] || ""} onChange={(event) => setAnnotationChoices((current) => ({ ...current, [index]: event.target.value }))}><option value="">選択してください</option>{(annotation.candidates || []).map((candidate) => <option key={`${candidate.reading}-${candidate.label || ""}`} value={candidate.reading}>{candidate.reading}{candidate.label ? `（${candidate.label}）` : ""}</option>)}</select><button className="secondary-button" onClick={() => applyAnnotation(annotation, index)} disabled={!annotationChoices[index] && !annotation.candidates?.[0]?.reading}>適用</button></div>)}</div>}
+        <div className="modal-actions"><button className="secondary-button" onClick={() => { setAnnotationTarget(null); setActiveModal(null); }}>閉じる</button></div>
+      </Modal>}
+
+      {activeModal === "projects" && <Modal title="プロジェクト管理" eyebrow="PROJECTS" onClose={() => setActiveModal(null)} scrollable>
+        <section className="project-create-panel">
+          <div className="project-create-heading">
+            <span><FolderPlus size={22} /></span>
+            <div><strong>新しいプロジェクト</strong><ClickHelp label="新しいプロジェクト">名前を付けて、空の台本から制作を始めます。</ClickHelp></div>
+          </div>
+          <div className="project-create-form">
+            <input
+              value={newProjectName}
+              aria-label="新しいプロジェクト名"
+              placeholder="プロジェクト名"
+              onChange={(event) => setNewProjectName(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter" && !projectBusy) createProject(); }}
+            />
+            <IconButton className="resource-create-button" tone="primary" label="新しいプロジェクトを作成" onClick={createProject} disabled={projectBusy || !newProjectName.trim()}>
+              {projectBusy ? <SpinnerGap className="spin" size={19} /> : <Plus size={19} />}
+            </IconButton>
+          </div>
+        </section>
+        <div className="project-list-heading"><strong>プロジェクト一覧</strong><span>{savedProjects.length}件</span></div>
+        <div className="saved-projects">
+          {savedProjects.length ? savedProjects.map((saved) => {
+            const isCurrent = saved.storage_name === activeProjectName;
+            return <article className={`saved-project-card ${isCurrent ? "current" : ""}`} key={saved.storage_name || saved.filename}>
+              <span className="saved-project-icon"><FileText size={22} /></span>
+              <span className="saved-project-info"><strong>{saved.name}</strong><small>{new Date(saved.updated_at * 1000).toLocaleString("ja-JP")} 更新</small></span>
+              <span className="saved-project-actions">
+                {isCurrent
+                  ? <span className="current-project-badge"><Check size={15} />開いています</span>
+                  : <IconButton label={`${saved.name}を開く`} onClick={() => loadSavedProject(saved)} disabled={projectBusy}><FolderOpen size={17} /></IconButton>}
+                <IconButton label={`${saved.name}の名前を変更`} onClick={() => openProjectRename(saved)} disabled={projectBusy}><PencilSimple size={17} /></IconButton>
+                <IconButton label={`${saved.name}を削除`} tone="danger" onClick={() => setProjectDeleteTarget(saved)} disabled={projectBusy}><Trash size={17} /></IconButton>
+              </span>
+            </article>;
+          }) : <div className="empty-state"><FolderOpen size={30} /><span>まだプロジェクトがありません。<br />上の欄から新しく作成できます。</span></div>}
+        </div>
+      </Modal>}
+
+      {projectRenameTarget && <NameDialog
+        title="プロジェクト名を変更"
+        eyebrow="PROJECT NAME"
+        description="表示名とStudio内の保存名を一緒に変更します。台本と生成済み音声はそのまま維持されます。"
+        label="プロジェクト名"
+        value={projectRenameName}
+        onChange={setProjectRenameName}
+        onSubmit={renameProject}
+        onClose={() => setProjectRenameTarget(null)}
+        submitLabel="名前を変更"
+        busy={projectBusy}
+        disabled={!projectRenameName.trim() || projectRenameName.trim() === String(projectRenameTarget.name || "").trim()}
+      />}
+
+      {projectDeleteTarget && <ConfirmDialog
+        title={`「${projectDeleteTarget.name}」を削除しますか？`}
+        eyebrow="DELETE PROJECT"
+        description="このプロジェクトと、ほかのプロジェクトから参照されていない生成済み音声を削除します。この操作は元に戻せません。"
+        onConfirm={() => deleteSavedProject(projectDeleteTarget)}
+        onClose={() => setProjectDeleteTarget(null)}
+        busy={projectBusy}
+      />}
+
+      {activeModal === "settings" && <Modal title="設定と診断" eyebrow="STUDIO SETTINGS" onClose={() => setActiveModal(null)} wide scrollable>
+        <div className="settings-layout">
+          <BackendManager
+            status={bootstrap?.backend}
+            tools={diagnostics?.environment}
+            busy={backendBusy}
+            onInstall={handleBackendInstall}
+            onRepair={handleBackendRepair}
+            onUpdate={handleBackendUpdate}
+            onModeChange={updateBackendMode}
+            onValidateExternalPath={validateExternalBackendPath}
+            onApplyExternalPath={applyExternalBackendPath}
+            onTorchBackendChange={updateTorchBackend}
+          />
+          <ModelManagerPanel
+            modelSettings={modelSettings}
+            setModelSettings={setModelSettings}
+            model={model}
+            modelLoading={modelLoading}
+            bootstrap={bootstrap}
+            modelCatalog={modelCatalog}
+            onSelectCatalogEntry={selectCatalogModel}
+            onRefreshCatalog={refreshModelCatalog}
+            onLoad={handleLoadModel}
+            onUnload={async () => { await api.unloadModel(); setModel({ loaded: false }); await refreshDiagnostics(); }}
+            onChooseLocal={(applyPath) => choosePath("checkpoint", false, ([path]) => applyPath(path))}
+            onUpdateHuggingFaceHome={updateHuggingFaceHome}
+            drama3RuntimePath={drama3RuntimePath}
+            onUpdateDrama3RuntimePath={updateDrama3RuntimePath}
+          />
+          <section className="settings-card reader-api-settings">
+             <header><div><span className="eyebrow">LOCAL READER API</span><div className="heading-with-help"><h3>Chrome Reader接続</h3><ClickHelp label="Chrome Reader接続">Reader拡張機能へは専用のBearerトークンと限定surfaceだけを公開します。通常の /api は拡張機能から利用できません。</ClickHelp></div></div><span className="status-badge ready">127.0.0.1のみ</span></header>
+            <dl><div><dt>状態</dt><dd>{bootstrap?.reader_api?.configured ? "トークン設定済み" : "未設定"}</dd></div><div><dt>許可Origin</dt><dd>{(bootstrap?.reader_api?.allowed_origins || []).join(", ") || "未登録（拡張機能のOriginを環境変数で設定）"}</dd></div></dl>
+            {!readerToken && bootstrap?.reader_api?.configured && <label><span>現在のReaderトークン（再生成時のみ）</span><input type="password" value={readerCurrentToken} onChange={(event) => setReaderCurrentToken(event.target.value)} autoComplete="off" /></label>}
+            <div className="modal-actions"><button className="secondary-button" onClick={rotateReaderToken} disabled={readerAuthBusy || (bootstrap?.reader_api?.configured && !readerToken && !readerCurrentToken)}>{readerAuthBusy ? <SpinnerGap className="spin" size={18} /> : <Lightning size={18} />}トークンを再生成</button>{readerToken && <button className="secondary-button" onClick={async () => { try { if (!navigator.clipboard) throw new Error("clipboard unavailable"); await navigator.clipboard.writeText(readerToken); notify("トークンをクリップボードへコピーしました", "success"); } catch { notify("コピーできませんでした。表示中の値を手動でコピーしてください", "error"); } }}>トークンをコピー</button>}</div>
+            {readerToken && <textarea className="large-textarea" rows="2" readOnly value={readerToken} aria-label="Readerトークン" />}
+          </section>
+          <BackendDiagnostics diagnostics={diagnostics} />
+        </div>
+      </Modal>}
+
+      {activeModal === "export" && (
+        <Modal title="動画・配信用パッケージ" eyebrow="PRODUCTION EXPORT" onClose={() => setActiveModal(null)} wide>
+          <div className="export-layout">
+            <section>
+              <div className="export-readiness">
+                <span className={staleOrMissing.length || !productionLines.length ? "warning" : "ready"}>
+                  {staleOrMissing.length || !productionLines.length ? <WarningCircle size={25} /> : <Check size={25} />}
+                </span>
+                <div>
+                  <strong>{!productionLines.length
+                    ? "読み上げ文章を入力してください"
+                    : staleOrMissing.length ? `${staleOrMissing.length}行の生成が必要です` : "すべて書き出せます"}</strong>
+                  <p>{generatedCount}/{productionLines.length}行 · 音声 {formatDuration(estimatedProjectSeconds(productionLines))}</p>
+                </div>
+                {staleOrMissing.length > 0 && (
+                  <button className="secondary-button" onClick={generateAllMissing} disabled={!canGenerateMissing || queueCount > 0}>
+                    <MagicWand size={18} />不足分を生成
+                  </button>
+                )}
+              </div>
+              <label className="gap-setting"><span>行間の無音</span><input type="range" min="0" max="2000" step="50" value={project.exportSettings.gapMs} onChange={(event) => mutateProject((current) => ({ ...current, exportSettings: { ...current.exportSettings, gapMs: Number(event.target.value) } }))} /><strong>{project.exportSettings.gapMs} ms</strong></label>
+              <div className="export-checks">{[["includeMaster", "連結したmaster.wav", "動画編集・配信素材の完成音声", VideoCamera], ["includeSrt", "SRT字幕", "一般的な動画編集ソフト向け", FileText], ["includeVtt", "WebVTT字幕", "Web配信・プレイヤー向け", FileText], ["includeCsv", "CSVタイムライン", "開始・終了・声・シードを記録", ListNumbers]].map(([key, title, detail, Icon]) => <div className="export-check-option" key={key}><label htmlFor={`export-${key}`}><input id={`export-${key}`} type="checkbox" checked={project.exportSettings[key]} onChange={(event) => mutateProject((current) => ({ ...current, exportSettings: { ...current.exportSettings, [key]: event.target.checked } }))} /><Icon size={21} /><span><strong>{title}</strong></span></label><ClickHelp label={title}>{detail}</ClickHelp></div>)}</div>
+            </section>
+            <aside className="package-preview"><span className="package-icon"><Export size={31} /></span><h3>ZIPに含まれるもの</h3><ul><li>行ごとのPCM WAV</li><li>連結済みマスター音声</li><li>SRT / VTT字幕</li><li>タイムライン情報</li><li>FFmpeg concatリスト</li><li>再編集用のプロジェクトデータ</li></ul><button className="primary-button" onClick={exportProduction} disabled={exportBusy || !productionLines.length || staleOrMissing.length > 0}>{exportBusy ? <SpinnerGap className="spin" size={20} /> : <DownloadSimple size={20} />}{exportBusy ? "準備中…" : "制作パッケージを保存"}</button>
+            </aside>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+export { App };

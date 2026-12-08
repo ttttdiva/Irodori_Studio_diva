@@ -1,0 +1,43 @@
+# Irodori Studio repository instructions
+
+## Working agreement
+
+- The application code is the behavioral source of truth. Keep tests and documentation aligned with implemented behavior; do not preserve obsolete contracts only because a test or document still mentions them.
+- Read the relevant canonical document below before changing that area. Do not copy detailed feature specifications back into this file.
+- Build the SPA in `src/`. Run the local server and open the available browser preview yourself when runtime or UI verification is relevant.
+- Before substantial visual changes, read `DESIGN.md` and inspect the current product. If the visual source is unclear, use the available Product Design context or audit workflow. When a selected mock exists, treat it as the source of truth for layout, hierarchy, density, spacing, color and typography.
+- Verify in proportion to the change. The standard commands and area-specific checks are documented in `docs/DEVELOPMENT.md`.
+- **Upstream sync:** treat [godmt/irodori-studio](https://github.com/godmt/irodori-studio) as canonical upstream; preserve DIVA architecture (backend manager, managed/external modes, HF cache policy); never resolve conflicts blindly. Record decisions in [`docs/UPSTREAM_SYNC.md`](docs/UPSTREAM_SYNC.md).
+
+## Non-negotiable project boundaries
+
+- Irodori Studio is a desktop-first, local-only SPA served by FastAPI from `dist/client`. It is not a Sites, Pages, Worker or other static-hosting project. Do not add `.openai/hosting.json` or cloud-hosting artifacts.
+- Irodori-TTS is integrated in two modes: **managed** (Studio-owned lifecycle under `%LOCALAPPDATA%`) and **external** (user-owned checkout; Studio must not mutate it except via explicit setup). Do not vendor Irodori-TTS, silently edit external checkouts, commit private checkpoints or recordings, or commit machine-specific absolute paths.
+- Implement real local workflows, not UI-only mocks. Preserve user work across reloads, navigation, renames, migrations, cancellations and resumptions.
+- Stable IDs and server-owned persistence are contracts. Rename and migrate resources without severing references; use atomic writes and reference-aware cleanup for destructive operations.
+- Learning data follows three layers: immutable source data, versioned method-independent canonical samples, and model-specific training artifacts. Never overwrite RAW or repeat common audio transforms during model training.
+- Long-running preprocessing and training jobs must be cancellable and resumable. Stopping must terminate the complete worker tree and release CPU, RAM and accelerator resources.
+- Reuse shared product patterns and components. New tab-specific variants require a documented reason in the appropriate canonical document.
+
+## Canonical documents
+
+| Concern | Canonical source |
+| --- | --- |
+| Product principles, workspace roles, UX, visual language, accessibility and interaction details | [`DESIGN.md`](DESIGN.md) |
+| Architecture, runtime boundaries, persistence, processing pipelines, external-engine integration and verification | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
+| Implemented user-facing features, setup and everyday operation | [`README.md`](README.md) |
+| Current implementation status and future candidates | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
+| VOICEVOX-compatible API surface | [`docs/VOICEVOX_API_COMPATIBILITY.md`](docs/VOICEVOX_API_COMPATIBILITY.md) |
+| Third-party corpora, assets and license notices | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+
+Record durable UI and product decisions in `DESIGN.md`, technical and persistence contracts in `docs/DEVELOPMENT.md`, and unimplemented candidates in `docs/ROADMAP.md`. Change `AGENTS.md` only when a repository-wide invariant or this documentation routing changes.
+
+## ファイル管理・作業境界（共通）
+
+- 作業開始・再開時に対象リポジトリ、実cwd、既存差分、保存先を確認する。作業用ファイルの作成・変更・移動・削除は対象リポジトリ内に限定する。ジャンクション・symlinkは実体を確認し、親フォルダ、別repo、OS Temp、Desktop、Downloads、ホームを一時置き場にしない。
+- 調査コード、検証DB、スクリーンショット、録画、QA・ブラウザ出力、一時ログ・cloneはタスク固有のGit非追跡領域へまとめる。既存の専用配置規約があれば従い、未定義の場合は `.local/tmp/<task-id>/` を使う。必要な場合だけ `.local/cache/` を再利用可能な開発cacheに、`.local/worktrees/` を明示的に認められたworktreeに使う。稼働中のruntime/ロックと一時物を混ぜない。
+- 子プロセス・MCP・サブエージェントにも対象cwd、絶対出力先、子プロセス用TEMP/TMP/TMPDIRと清掃責任を引き継ぐ。ツール固有の一時領域・出力先も明示する。対象repoに `scripts/run_scoped.py` 等の正規入口がある場合は利用する。OS全体の環境変数、サンドボックス・承認設定・アクセス権限は変更しない。
+- 外部書き込みは今回の明示指示、または既存の設定・用途別正規規約（外部DB、AIモデル、共有cache・SDK、制作/収集/保存ストア等）に限る。対象・実体・所有境界を確認し、外部root全体への許可と解釈しない。PostgreSQL等は既存接続経由で扱い、DB実体・WAL・サービスを無断変更しない。検証用データや不要な全量コピーを共有ストレージへ逃がさない。CLI自身の認証・セッション、正規アプリ管理状態、起動基盤が割り当てたジョブ専用scratchは通常の用途に限り維持する。
+- 恒久コード・スクリプト・テスト・仕様・永続データ・採用成果物は既存の正規配置を維持する。使い捨ての報告、無関係な退避版、重複するモデル・venv・依存・worktreeを増やさない。読み取り調査だけなら不要なファイルを作らない。
+- 成功・失敗・キャンセルを問わず、終了時に自分が起動した不要な検証プロセスと自分の不要な一時物だけを回収する。worktreeは統合・未保存差分・他者利用を確認してGitの正式手順で解除する。原本、採用成果物、本番DB/キュー/ロック、共有cache、他者の作業を保護し、一括削除・git clean/resetを代用しない。終了前に対象差分・残留物を確認し、保持する物や清掃失敗はパスと理由を報告する。
+- Git変更は既存のブランチ運用と今回のユーザー指定に従う。対象差分だけcommit・pushし、リモートSHAを確認する。未設定のremoteや公開先を勝手に作らず、他者差分・秘密情報・一時物をcommitしない。gitignoreは削除許可ではない。

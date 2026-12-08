@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- Release builds are published as a self-contained Windows executable by
+         build-launcher.ps1. Keep the publish properties here as well so a
+         direct `dotnet publish` has the same single-file behavior. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
+    <PublishSingleFile Condition="'$(PublishSingleFile)' == ''">true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(IncludeNativeLibrariesForSelfExtract)' == ''">true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <!-- Keep stale local build output from becoming a compile item when a
+         caller relocates the intermediate directory (as the contract tests do). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+    <AssemblyName>IrodoriStudio</AssemblyName>
+    <RootNamespace>IrodoriStudio.Launcher</RootNamespace>
+    <Version Condition="'$(LauncherVersion)' != ''">$(LauncherVersion)</Version>
+    <InformationalVersion Condition="'$(LauncherVersion)' != ''">$(LauncherVersion)</InformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="LauncherOptions.cs" />
+    <Compile Include="LauncherInstanceGuard.cs" />
+    <Compile Include="StudioPortSelector.cs" />
+    <Compile Include="StudioBackendProcess.cs" />
+    <Compile Include="StudioMainForm.cs" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+  </ItemGroup>
+</Project>

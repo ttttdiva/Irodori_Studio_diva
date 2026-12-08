@@ -1,0 +1,2414 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "backendRepository": "https://github.com/Aratako/Irodori-TTS.git",
+    "backendRevision": "89f9d8fbd4d51ea019867ee1197725ede1df13c5",
+    "pythonVersion": "3.11.17",
+    "pythonBuild": "20261021",
+    "platform": "win_amd64",
+    "torchBackend": "cu128"
+  },
+  "packageCount": 160,
+  "packageGraphSha256": "d7ef7fd9a6fd1ee7697c4f27b2413f5d40b6a1f761150c918203710fc11ea270",
+  "securityFloors": [
+    "certifi>=2026.10.19",
+    "Brotli>=1.2.1"
+  ],
+  "sourceReview": {
+    "documentationPath": "docs/MANAGED_PYTHON_MIGRATION.md",
+    "sourceCount": 5,
+    "reviewState": "static-only; native review pending",
+    "buildHooksExecuted": false
+  },
+  "artifacts": [
+    {
+      "name": "absl-py",
+      "canonicalName": "absl-py",
+      "version": "2.4.0",
+      "artifactKind": "wheel",
+      "filename": "absl_py-2.4.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/18/a6/907a406bb7d359e6a63f99c313846d9eec4f7e6f7437809e03aa00fa3074/absl_py-2.4.0-py3-none-any.whl",
+      "sha256": "88476fd881ca8aab94ffa78b7b6c632a782ab3ba1cd19c9bd423abc4fb4cd28d",
+      "size": 135750,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "accelerate",
+      "canonicalName": "accelerate",
+      "version": "1.13.0",
+      "artifactKind": "wheel",
+      "filename": "accelerate-1.13.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/46/02ac5e262d4af18054b3e922b2baedbb2a03289ee792162de60a865defc5/accelerate-1.13.0-py3-none-any.whl",
+      "sha256": "cf1a3efb96c18f7b152eb0fa7490f3710b19c3f395699358f08decca2b8b62e0",
+      "size": 383744,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "aiofiles",
+      "canonicalName": "aiofiles",
+      "version": "24.1.0",
+      "artifactKind": "wheel",
+      "filename": "aiofiles-24.1.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a5/45/30bb92d442636f570cb5651bc661f52b610e2eec3f891a5dc3a4c3667db0/aiofiles-24.1.0-py3-none-any.whl",
+      "sha256": "b4ec55f4195e3eb5d7abd1bf7e061763e864dd4954231fb8539a0ef8bb8260e5",
+      "size": 15896,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "aiohappyeyeballs",
+      "canonicalName": "aiohappyeyeballs",
+      "version": "2.6.1",
+      "artifactKind": "wheel",
+      "filename": "aiohappyeyeballs-2.6.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/0f/15/5bf3b99495fb160b63f95972b81750f18f7f4e02ad051373b669d17d44f2/aiohappyeyeballs-2.6.1-py3-none-any.whl",
+      "sha256": "f349ba8f4b75cb25c99c5c2d84e997e485204d2902a9597802b0371f09331fb8",
+      "size": 15265,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "aiohttp",
+      "canonicalName": "aiohttp",
+      "version": "3.13.3",
+      "artifactKind": "wheel",
+      "filename": "aiohttp-3.13.3-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/dc/f2/27cdf04c9851712d6c1b99df6821a6623c3c9e55956d4b1e318c337b5a48/aiohttp-3.13.3-cp311-cp311-win_amd64.whl",
+      "sha256": "642f752c3eb117b105acbd87e2c143de710987e09860d674e068c4c2c441034f",
+      "size": 457678,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "aiosignal",
+      "canonicalName": "aiosignal",
+      "version": "1.4.0",
+      "artifactKind": "wheel",
+      "filename": "aiosignal-1.4.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl",
+      "sha256": "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
+      "size": 7490,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "annotated-doc",
+      "canonicalName": "annotated-doc",
+      "version": "0.0.4",
+      "artifactKind": "wheel",
+      "filename": "annotated_doc-0.0.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/1e/d3/26bf1008eb3d2daa8ef4cacc7f3bfdc11818d111f7e2d0201bc6e3b49d45/annotated_doc-0.0.4-py3-none-any.whl",
+      "sha256": "571ac1dc6991c450b25a9c2d84a3705e2ae7a53467b5d111c24fa8baabbed320",
+      "size": 5303,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "annotated-types",
+      "canonicalName": "annotated-types",
+      "version": "0.7.0",
+      "artifactKind": "wheel",
+      "filename": "annotated_types-0.7.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/78/b6/6307fbef88d9b5ee7421e68d78a9f162e0da4900bc5f5793f6d3d0e34fb8/annotated_types-0.7.0-py3-none-any.whl",
+      "sha256": "1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53",
+      "size": 13643,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "anyio",
+      "canonicalName": "anyio",
+      "version": "4.12.1",
+      "artifactKind": "wheel",
+      "filename": "anyio-4.12.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/38/0e/27be9fdef66e72d64c0cdc3cc2823101b80585f8119b5c112c2e8f5f7dab/anyio-4.12.1-py3-none-any.whl",
+      "sha256": "d405828884fc140aa80a3c667b8beed277f1dfedec42ba031bd6ac3db606ab6c",
+      "size": 113592,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "argbind",
+      "canonicalName": "argbind",
+      "version": "0.3.9",
+      "artifactKind": "sdist",
+      "filename": "argbind-0.3.9.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/8e/25/4422cf7777c0cedd2fbcbdf8face786be76186e6d2e7b66f5f37e266b604/argbind-0.3.9.tar.gz",
+      "sha256": "1b159c04af56858a91d59c7a47bc9ea39d96adfce1d7fcfa38050d7ac9815745",
+      "size": 17567,
+      "wheelTags": [],
+      "provenance": "official PyPI release JSON; user-provided exact digest"
+    },
+    {
+      "name": "asttokens",
+      "canonicalName": "asttokens",
+      "version": "3.0.1",
+      "artifactKind": "wheel",
+      "filename": "asttokens-3.0.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/d2/39/e7eaf1799466a4aef85b6a4fe7bd175ad2b1c6345066aa33f1f58d4b18d0/asttokens-3.0.1-py3-none-any.whl",
+      "sha256": "15a3ebc0f43c2d0a50eeafea25e19046c68398e487b9f1f5b517f7c0f40f976a",
+      "size": 27047,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "async-timeout",
+      "canonicalName": "async-timeout",
+      "version": "5.0.1",
+      "artifactKind": "wheel",
+      "filename": "async_timeout-5.0.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fe/ba/e2081de779ca30d473f21f5b30e0e737c438205440784c7dfc81efc2b029/async_timeout-5.0.1-py3-none-any.whl",
+      "sha256": "39e3809566ff85354557ec2398b55e096c8364bacac9405a7a1fa429e77fe76c",
+      "size": 6233,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "attrs",
+      "canonicalName": "attrs",
+      "version": "25.4.0",
+      "artifactKind": "wheel",
+      "filename": "attrs-25.4.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/3a/2a/7cc015f5b9f5db42b7d48157e23356022889fc354a2813c15934b7cb5c0e/attrs-25.4.0-py3-none-any.whl",
+      "sha256": "adcf7e2a1fb3b36ac48d97835bb6d8ade15b8dcce26aba8bf1d14847b57a3373",
+      "size": 67615,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "audioread",
+      "canonicalName": "audioread",
+      "version": "3.1.0",
+      "artifactKind": "wheel",
+      "filename": "audioread-3.1.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/16/fbe8e1e185a45042f7cd3a282def5bb8d95bb69ab9e9ef6a5368aa17e426/audioread-3.1.0-py3-none-any.whl",
+      "sha256": "b30d1df6c5d3de5dcef0fb0e256f6ea17bdcf5f979408df0297d8a408e2971b4",
+      "size": 23143,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "av",
+      "canonicalName": "av",
+      "version": "17.1.0",
+      "artifactKind": "wheel",
+      "filename": "av-17.1.0-cp311-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/6b/f2/53a7cd34adb6a971d7e6d99663e74db286966c9db8afdca17472fdf0f98e/av-17.1.0-cp311-abi3-win_amd64.whl",
+      "sha256": "5df5c1172ef1cf65a1529d612f7da7798ce2cf82c1ff7212466b538a6cc7214c",
+      "size": 28036393,
+      "wheelTags": [
+        "cp311-abi3-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "blinker",
+      "canonicalName": "blinker",
+      "version": "1.9.0",
+      "artifactKind": "wheel",
+      "filename": "blinker-1.9.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl",
+      "sha256": "ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc",
+      "size": 8458,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "brotli",
+      "canonicalName": "brotli",
+      "version": "1.2.1",
+      "artifactKind": "wheel",
+      "filename": "brotli-1.2.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/f4/6d/1001898f9e6666027f5357f846d8d7b80e743a3e49703d128cf8ed91abe8/brotli-1.2.1-cp311-cp311-win_amd64.whl",
+      "sha256": "7248c282d7d6aef4ae89363da5fc3df7b9250eb04b252622955296eb5d0ea82f",
+      "size": 371026,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "certifi",
+      "canonicalName": "certifi",
+      "version": "2026.10.19",
+      "artifactKind": "wheel",
+      "filename": "certifi-2026.10.19-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c4/51/29046e48f693c54e5b7412216d447a1d8362c9653148d98c02cdf65fa733/certifi-2026.10.19-py3-none-any.whl",
+      "sha256": "42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b",
+      "size": 136464,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "cffi",
+      "canonicalName": "cffi",
+      "version": "2.0.0",
+      "artifactKind": "wheel",
+      "filename": "cffi-2.0.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/ae/8f/dc5531155e7070361eb1b7e4c1a9d896d0cb21c49f807a6c03fd63fc877e/cffi-2.0.0-cp311-cp311-win_amd64.whl",
+      "sha256": "66f011380d0e49ed280c789fbd08ff0d40968ee7b665575489afa95c98196ab5",
+      "size": 182820,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "charset-normalizer",
+      "canonicalName": "charset-normalizer",
+      "version": "3.4.4",
+      "artifactKind": "wheel",
+      "filename": "charset_normalizer-3.4.4-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/65/f6/62fdd5feb60530f50f7e38b4f6a1d5203f4d16ff4f9f0952962c044e919a/charset_normalizer-3.4.4-cp311-cp311-win_amd64.whl",
+      "sha256": "5ae497466c7901d54b639cf42d5b8c1b6a4fead55215500d2f486d34db48d016",
+      "size": 106978,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "click",
+      "canonicalName": "click",
+      "version": "8.4.2",
+      "artifactKind": "wheel",
+      "filename": "click-8.4.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fb/e2/79c688af8b210d232694e31e59da9f6ec747bae31c3f5946e4e9b98860d5/click-8.4.2-py3-none-any.whl",
+      "sha256": "e6f9f66136c816745b9d65817da91d61d957fb16e02e4dcd0552553c5a197b76",
+      "size": 119243,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "colorama",
+      "canonicalName": "colorama",
+      "version": "0.4.6",
+      "artifactKind": "wheel",
+      "filename": "colorama-0.4.6-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl",
+      "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "size": 25335,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "coloredlogs",
+      "canonicalName": "coloredlogs",
+      "version": "15.0.1",
+      "artifactKind": "wheel",
+      "filename": "coloredlogs-15.0.1-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a7/06/3d6badcf13db419e25b07041d9c7b4a2c331d3f4e7134445ec5df57714cd/coloredlogs-15.0.1-py2.py3-none-any.whl",
+      "sha256": "612ee75c546f53e92e70049c9dbfcc18c935a2b9a53b66085ce9ef6a6e5c0934",
+      "size": 46018,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "contourpy",
+      "canonicalName": "contourpy",
+      "version": "1.3.2",
+      "artifactKind": "wheel",
+      "filename": "contourpy-1.3.2-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/5e/fe/4029038b4e1c4485cef18e480b0e2cd2d755448bb071eb9977caac80b77b/contourpy-1.3.2-cp311-cp311-win_amd64.whl",
+      "sha256": "5ebac872ba09cb8f2131c46b8739a7ff71de28a24c869bcad554477eb089a878",
+      "size": 222017,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "ctranslate2",
+      "canonicalName": "ctranslate2",
+      "version": "4.8.2",
+      "artifactKind": "wheel",
+      "filename": "ctranslate2-4.8.2-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/86/21926da682103a20d4f4833b389131b801c71e6b8d6047be5f0a28fe673a/ctranslate2-4.8.2-cp311-cp311-win_amd64.whl",
+      "sha256": "995938fcd24a1174a7abf9765e7fa216b5b91a1d8e8c4c8f383c7a186e8bab2e",
+      "size": 19220522,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "cycler",
+      "canonicalName": "cycler",
+      "version": "0.12.1",
+      "artifactKind": "wheel",
+      "filename": "cycler-0.12.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl",
+      "sha256": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30",
+      "size": 8321,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "dacvae",
+      "canonicalName": "dacvae",
+      "version": "1.0.0",
+      "artifactKind": "vcs",
+      "filename": "dacvae-1.0.0-414c20785fc3.tar.gz",
+      "url": "https://codeload.github.com/facebookresearch/dacvae/legacy.tar.gz/414c20785fc3a28373073ea8ef7a1316eeeaca6e",
+      "sha256": "a48879988f4965c79f37fa1419dccefef19f8a7b66c1b3eb47ef881c560ea7ab",
+      "size": 23842,
+      "wheelTags": [],
+      "repository": "https://github.com/facebookresearch/dacvae.git",
+      "commit": "414c20785fc3a28373073ea8ef7a1316eeeaca6e",
+      "provenance": "official GitHub codeload archive for exact uv.lock commit"
+    },
+    {
+      "name": "datasets",
+      "canonicalName": "datasets",
+      "version": "4.5.0",
+      "artifactKind": "wheel",
+      "filename": "datasets-4.5.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fc/d5/0d563ea3c205eee226dc8053cf7682a8ac588db8acecd0eda2b587987a0b/datasets-4.5.0-py3-none-any.whl",
+      "sha256": "b5d7e08096ffa407dd69e58b1c0271c9b2506140839b8d99af07375ad31b6726",
+      "size": 515196,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "decorator",
+      "canonicalName": "decorator",
+      "version": "5.2.1",
+      "artifactKind": "wheel",
+      "filename": "decorator-5.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/4e/8c/f3147f5c4b73e7550fe5f9352eaa956ae838d5c51eb58e7a25b9f3e2643b/decorator-5.2.1-py3-none-any.whl",
+      "sha256": "d316bb415a2d9e2d2b3abcc4084c6502fc09240e292cd76a76afc106a1c8e04a",
+      "size": 9190,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "descript-audiotools",
+      "canonicalName": "descript-audiotools",
+      "version": "0.7.2",
+      "artifactKind": "wheel",
+      "filename": "descript_audiotools-0.7.2-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/68/b8/72a58cb3b241d869811be4f9328a37f1563dc9c48af8c0467cb681f9ed46/descript_audiotools-0.7.2-py2.py3-none-any.whl",
+      "sha256": "bb7a4e837f92395e43894d99a89406485325b88c6f158caf59e18876cf5b06ea",
+      "size": 106704,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "dill",
+      "canonicalName": "dill",
+      "version": "0.4.0",
+      "artifactKind": "wheel",
+      "filename": "dill-0.4.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/50/3d/9373ad9c56321fdab5b41197068e1d8c25883b3fea29dd361f9b55116869/dill-0.4.0-py3-none-any.whl",
+      "sha256": "44f54bf6412c2c8464c14e8243eb163690a9800dbe2c367330883b19c7561049",
+      "size": 119668,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "docstring_parser",
+      "canonicalName": "docstring-parser",
+      "version": "0.17.0",
+      "artifactKind": "wheel",
+      "filename": "docstring_parser-0.17.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/55/e2/2537ebcff11c1ee1ff17d8d0b6f4db75873e3b0fb32c2d4a2ee31ecb310a/docstring_parser-0.17.0-py3-none-any.whl",
+      "sha256": "cf2569abd23dce8099b300f9b4fa8191e9582dda731fd533daf54c4551658708",
+      "size": 36896,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "einops",
+      "canonicalName": "einops",
+      "version": "0.8.2",
+      "artifactKind": "wheel",
+      "filename": "einops-0.8.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl",
+      "sha256": "54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+      "size": 65638,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "exceptiongroup",
+      "canonicalName": "exceptiongroup",
+      "version": "1.3.1",
+      "artifactKind": "wheel",
+      "filename": "exceptiongroup-1.3.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8a/0e/97c33bf5009bdbac74fd2beace167cab3f978feb69cc36f1ef79360d6c4e/exceptiongroup-1.3.1-py3-none-any.whl",
+      "sha256": "a7a39a3bd276781e98394987d3a5701d0c4edffb633bb7a5144577f82c773598",
+      "size": 16740,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "executing",
+      "canonicalName": "executing",
+      "version": "2.2.1",
+      "artifactKind": "wheel",
+      "filename": "executing-2.2.1-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c1/ea/53f2148663b321f21b5a606bd5f191517cf40b7072c0497d3c92c4a13b1e/executing-2.2.1-py2.py3-none-any.whl",
+      "sha256": "760643d3452b4d777d295bb167ccc74c64a81df23fb5e08eff250c425a4b2017",
+      "size": 28317,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "fastapi",
+      "canonicalName": "fastapi",
+      "version": "0.129.2",
+      "artifactKind": "wheel",
+      "filename": "fastapi-0.129.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/18/d0/a89a640308016c7fff8d2a47b86cc03ee7cca780b5079d0b69f466f9e1a9/fastapi-0.129.2-py3-none-any.whl",
+      "sha256": "e21d9f6e8db376655187905ad0145edd6f6a4e5f2bff241c4efb8a0bffd6a540",
+      "size": 103227,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "faster-whisper",
+      "canonicalName": "faster-whisper",
+      "version": "1.2.1",
+      "artifactKind": "wheel",
+      "filename": "faster_whisper-1.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl",
+      "sha256": "79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7",
+      "size": 1118909,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "ffmpy",
+      "canonicalName": "ffmpy",
+      "version": "1.0.0",
+      "artifactKind": "wheel",
+      "filename": "ffmpy-1.0.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/55/56/dd3669eccebb6d8ac81e624542ebd53fe6f08e1b8f2f8d50aeb7e3b83f99/ffmpy-1.0.0-py3-none-any.whl",
+      "sha256": "5640e5f0fd03fb6236d0e119b16ccf6522db1c826fdf35dcb87087b60fd7504f",
+      "size": 5614,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "filelock",
+      "canonicalName": "filelock",
+      "version": "3.20.3",
+      "artifactKind": "wheel",
+      "filename": "filelock-3.20.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/36/7fb70f04bf00bc646cd5bb45aa9eddb15e19437a28b8fb2b4a5249fac770/filelock-3.20.3-py3-none-any.whl",
+      "sha256": "4b0dda527ee31078689fc205ec4f1c1bf7d56cf88b6dc9426c4f230e46c2dce1",
+      "size": 16701,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "fire",
+      "canonicalName": "fire",
+      "version": "0.7.1",
+      "artifactKind": "wheel",
+      "filename": "fire-0.7.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e5/4c/93d0f85318da65923e4b91c1c2ff03d8a458cbefebe3bc612a6693c7906d/fire-0.7.1-py3-none-any.whl",
+      "sha256": "e43fd8a5033a9001e7e2973bab96070694b9f12f2e0ecf96d4683971b5ab1882",
+      "size": 115945,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "Flask",
+      "canonicalName": "flask",
+      "version": "3.1.3",
+      "artifactKind": "wheel",
+      "filename": "flask-3.1.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl",
+      "sha256": "f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c",
+      "size": 103424,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "flatbuffers",
+      "canonicalName": "flatbuffers",
+      "version": "25.12.19",
+      "artifactKind": "wheel",
+      "filename": "flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+      "size": 26661,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "flatten-dict",
+      "canonicalName": "flatten-dict",
+      "version": "0.4.2",
+      "artifactKind": "wheel",
+      "filename": "flatten_dict-0.4.2-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/43/f5/ee39c6e92acc742c052f137b47c210cd0a1b72dcd3f98495528bb4d27761/flatten_dict-0.4.2-py2.py3-none-any.whl",
+      "sha256": "7e245b20c4c718981212210eec4284a330c9f713e632e98765560e05421e48ad",
+      "size": 9656,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "fonttools",
+      "canonicalName": "fonttools",
+      "version": "4.61.1",
+      "artifactKind": "wheel",
+      "filename": "fonttools-4.61.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/07/ad/37dd1ae5fa6e01612a1fbb954f0927681f282925a86e86198ccd7b15d515/fonttools-4.61.1-cp311-cp311-win_amd64.whl",
+      "sha256": "fe2efccb324948a11dd09d22136fe2ac8a97d6c1347cf0b58a911dcd529f66b7",
+      "size": 2331951,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "frozenlist",
+      "canonicalName": "frozenlist",
+      "version": "1.8.0",
+      "artifactKind": "wheel",
+      "filename": "frozenlist-1.8.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/0a/f5/603d0d6a02cfd4c8f2a095a54672b3cf967ad688a60fb9faf04fc4887f65/frozenlist-1.8.0-cp311-cp311-win_amd64.whl",
+      "sha256": "ac913f8403b36a2c8610bbfd25b8013488533e71e62b4b4adce9c86c8cea905b",
+      "size": 44064,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "fsspec",
+      "canonicalName": "fsspec",
+      "version": "2025.10.0",
+      "artifactKind": "wheel",
+      "filename": "fsspec-2025.10.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/eb/02/a6b21098b1d5d6249b7c5ab69dde30108a71e4e819d4a9778f1de1d5b70d/fsspec-2025.10.0-py3-none-any.whl",
+      "sha256": "7c7712353ae7d875407f97715f0e1ffcc21e33d5b24556cb1e090ae9409ec61d",
+      "size": 200966,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "gitdb",
+      "canonicalName": "gitdb",
+      "version": "4.0.12",
+      "artifactKind": "wheel",
+      "filename": "gitdb-4.0.12-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a0/61/5c78b91c3143ed5c14207f463aecfc8f9dbb5092fb2869baf37c273b2705/gitdb-4.0.12-py3-none-any.whl",
+      "sha256": "67073e15955400952c6565cc3e707c554a4eea2e428946f7a4c162fab9bd9bcf",
+      "size": 62794,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "GitPython",
+      "canonicalName": "gitpython",
+      "version": "3.1.46",
+      "artifactKind": "wheel",
+      "filename": "gitpython-3.1.46-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/6a/09/e21df6aef1e1ffc0c816f0522ddc3f6dcded766c3261813131c78a704470/gitpython-3.1.46-py3-none-any.whl",
+      "sha256": "79812ed143d9d25b6d176a10bb511de0f9c67b1fa641d82097b0ab90398a2058",
+      "size": 208620,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "gradio",
+      "canonicalName": "gradio",
+      "version": "6.6.0",
+      "artifactKind": "wheel",
+      "filename": "gradio-6.6.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/86/1b/2c79424d17bd2240c5292597f81c5def69b3e8ae35eaa6f86ca783d21118/gradio-6.6.0-py3-none-any.whl",
+      "sha256": "c6ed21ecb757dca5cce1d074e4cae5cf3e72ca98ea00cbcd4fda62a7880ac4e0",
+      "size": 24150475,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "gradio_client",
+      "canonicalName": "gradio-client",
+      "version": "2.1.0",
+      "artifactKind": "wheel",
+      "filename": "gradio_client-2.1.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/83/c0/dbb8a7b9b6291b81d5d95057c81d555bdd189889d4a0f22e4da2b87561f5/gradio_client-2.1.0-py3-none-any.whl",
+      "sha256": "40cdf3bae609e1ba95da4b97156748f752feb183323b5d2847f96483147cbccf",
+      "size": 55989,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "groovy",
+      "canonicalName": "groovy",
+      "version": "0.1.2",
+      "artifactKind": "wheel",
+      "filename": "groovy-0.1.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/28/27/3d6dcadc8a3214d8522c1e7f6a19554e33659be44546d44a2f7572ac7d2a/groovy-0.1.2-py3-none-any.whl",
+      "sha256": "7f7975bab18c729a257a8b1ae9dcd70b7cafb1720481beae47719af57c35fa64",
+      "size": 14090,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "grpcio",
+      "canonicalName": "grpcio",
+      "version": "1.78.0",
+      "artifactKind": "wheel",
+      "filename": "grpcio-1.78.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/08/62/f22c98c5265dfad327251fa2f840b591b1df5f5e15d88b19c18c86965b27/grpcio-1.78.0-cp311-cp311-win_amd64.whl",
+      "sha256": "1afa62af6e23f88629f2b29ec9e52ec7c65a7176c1e0a83292b93c76ca882558",
+      "size": 4799767,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "h11",
+      "canonicalName": "h11",
+      "version": "0.16.0",
+      "artifactKind": "wheel",
+      "filename": "h11-0.16.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "size": 37515,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "hf-xet",
+      "canonicalName": "hf-xet",
+      "version": "1.5.1",
+      "artifactKind": "wheel",
+      "filename": "hf_xet-1.5.1-cp37-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/6d/b6/20f99cfe97cc663a711f7b33cc21d4793e51968e9a26125b4afcd77315ba/hf_xet-1.5.1-cp37-abi3-win_amd64.whl",
+      "sha256": "f7b3002f95d1c13e24bcb4537baa8f0eb3838957067c91bb4959bc004a6435f5",
+      "size": 4026419,
+      "wheelTags": [
+        "cp37-abi3-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "httpcore",
+      "canonicalName": "httpcore",
+      "version": "1.0.9",
+      "artifactKind": "wheel",
+      "filename": "httpcore-1.0.9-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl",
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "size": 78784,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "httpx",
+      "canonicalName": "httpx",
+      "version": "0.28.1",
+      "artifactKind": "wheel",
+      "filename": "httpx-0.28.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl",
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+      "size": 73517,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "huggingface_hub",
+      "canonicalName": "huggingface-hub",
+      "version": "1.23.0",
+      "artifactKind": "wheel",
+      "filename": "huggingface_hub-1.23.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/f1/ce/13b2ba57838b8db1e6bd033c1b21ce0b9f6153b87d4e4939f77074e41eb0/huggingface_hub-1.23.0-py3-none-any.whl",
+      "sha256": "b1d604788f5adc7f0eb246e03e0ec19011ca06e38400218c347dccc3dffa64a2",
+      "size": 770336,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "humanfriendly",
+      "canonicalName": "humanfriendly",
+      "version": "10.0",
+      "artifactKind": "wheel",
+      "filename": "humanfriendly-10.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/f0/0f/310fb31e39e2d734ccaa2c0fb981ee41f7bd5056ce9bc29b2248bd569169/humanfriendly-10.0-py2.py3-none-any.whl",
+      "sha256": "1697e1a8a8f550fd43c2865cd84542fc175a61dcb779b6fee18cf6b6ccba1477",
+      "size": 86794,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "idna",
+      "canonicalName": "idna",
+      "version": "3.11",
+      "artifactKind": "wheel",
+      "filename": "idna-3.11-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/0e/61/66938bbb5fc52dbdf84594873d5b51fb1f7c7794e9c0f5bd885f30bc507b/idna-3.11-py3-none-any.whl",
+      "sha256": "771a87f49d9defaf64091e6e6fe9c18d4833f140bd19464795bc32d966ca37ea",
+      "size": 71008,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "importlib_resources",
+      "canonicalName": "importlib-resources",
+      "version": "6.5.2",
+      "artifactKind": "wheel",
+      "filename": "importlib_resources-6.5.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a4/ed/1f1afb2e9e7f38a545d628f864d562a5ae64fe6f7a10e28ffb9b185b4e89/importlib_resources-6.5.2-py3-none-any.whl",
+      "sha256": "789cfdc3ed28c78b67a06acb8126751ced69a3d5f79c095a98298cd8a760ccec",
+      "size": 37461,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "ipython",
+      "canonicalName": "ipython",
+      "version": "8.38.0",
+      "artifactKind": "wheel",
+      "filename": "ipython-8.38.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/9f/df/db59624f4c71b39717c423409950ac3f2c8b2ce4b0aac843112c7fb3f721/ipython-8.38.0-py3-none-any.whl",
+      "sha256": "750162629d800ac65bb3b543a14e7a74b0e88063eac9b92124d4b2aa3f6d8e86",
+      "size": 831813,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "itsdangerous",
+      "canonicalName": "itsdangerous",
+      "version": "2.2.0",
+      "artifactKind": "wheel",
+      "filename": "itsdangerous-2.2.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
+      "sha256": "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef",
+      "size": 16234,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "jedi",
+      "canonicalName": "jedi",
+      "version": "0.19.2",
+      "artifactKind": "wheel",
+      "filename": "jedi-0.19.2-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c0/5a/9cac0c82afec3d09ccd97c8b6502d48f165f9124db81b4bcb90b4af974ee/jedi-0.19.2-py2.py3-none-any.whl",
+      "sha256": "a8ef22bde8490f57fe5c7681a3c83cb58874daf72b4784de3cce5b6ef6edb5b9",
+      "size": 1572278,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "Jinja2",
+      "canonicalName": "jinja2",
+      "version": "3.1.6",
+      "artifactKind": "wheel",
+      "filename": "jinja2-3.1.6-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "size": 134899,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "joblib",
+      "canonicalName": "joblib",
+      "version": "1.5.3",
+      "artifactKind": "wheel",
+      "filename": "joblib-1.5.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7b/91/984aca2ec129e2757d1e4e3c81c3fcda9d0f85b74670a094cc443d9ee949/joblib-1.5.3-py3-none-any.whl",
+      "sha256": "5fc3c5039fc5ca8c0276333a188bbd59d6b7ab37fe6632daa76bc7f9ec18e713",
+      "size": 309071,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "julius",
+      "canonicalName": "julius",
+      "version": "0.2.7",
+      "artifactKind": "sdist",
+      "filename": "julius-0.2.7.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/a1/19/c9e1596b5572c786b93428d0904280e964c930fae7e6c9368ed9e1b63922/julius-0.2.7.tar.gz",
+      "sha256": "3c0f5f5306d7d6016fcc95196b274cae6f07e2c9596eed314e4e7641554fbb08",
+      "size": 59640,
+      "wheelTags": [],
+      "provenance": "official PyPI release JSON; user-provided exact digest"
+    },
+    {
+      "name": "kiwisolver",
+      "canonicalName": "kiwisolver",
+      "version": "1.4.9",
+      "artifactKind": "wheel",
+      "filename": "kiwisolver-1.4.9-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/3b/c6/f8df8509fd1eee6c622febe54384a96cfaf4d43bf2ccec7a0cc17e4715c9/kiwisolver-1.4.9-cp311-cp311-win_amd64.whl",
+      "sha256": "be6a04e6c79819c9a8c2373317d19a96048e5a3f90bec587787e86a1153883c2",
+      "size": 73840,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "lazy_loader",
+      "canonicalName": "lazy-loader",
+      "version": "0.4",
+      "artifactKind": "wheel",
+      "filename": "lazy_loader-0.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/83/60/d497a310bde3f01cb805196ac61b7ad6dc5dcf8dce66634dc34364b20b4f/lazy_loader-0.4-py3-none-any.whl",
+      "sha256": "342aa8e14d543a154047afb4ba8ef17f5563baad3fc610d7b15b213b0f119efc",
+      "size": 12097,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "librosa",
+      "canonicalName": "librosa",
+      "version": "0.11.0",
+      "artifactKind": "wheel",
+      "filename": "librosa-0.11.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/ba/c63c5786dfee4c3417094c4b00966e61e4a63efecee22cb7b4c0387dda83/librosa-0.11.0-py3-none-any.whl",
+      "sha256": "0b6415c4fd68bff4c29288abe67c6d80b587e0e1e2cfb0aad23e4559504a7fa1",
+      "size": 260749,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "llvmlite",
+      "canonicalName": "llvmlite",
+      "version": "0.46.0",
+      "artifactKind": "wheel",
+      "filename": "llvmlite-0.46.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/19/0c/8f5a37a65fc9b7b17408508145edd5f86263ad69c19d3574e818f533a0eb/llvmlite-0.46.0-cp311-cp311-win_amd64.whl",
+      "sha256": "e8b10bc585c58bdffec9e0c309bb7d51be1f2f15e169a4b4d42f2389e431eb93",
+      "size": 38138652,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "Markdown",
+      "canonicalName": "markdown",
+      "version": "3.10.2",
+      "artifactKind": "wheel",
+      "filename": "markdown-3.10.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/de/1f/77fa3081e4f66ca3576c896ae5d31c3002ac6607f9747d2e3aa49227e464/markdown-3.10.2-py3-none-any.whl",
+      "sha256": "e91464b71ae3ee7afd3017d9f358ef0baf158fd9a298db92f1d4761133824c36",
+      "size": 108180,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "markdown-it-py",
+      "canonicalName": "markdown-it-py",
+      "version": "4.0.0",
+      "artifactKind": "wheel",
+      "filename": "markdown_it_py-4.0.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/94/54/e7d793b573f298e1c9013b8c4dade17d481164aa517d1d7148619c2cedbf/markdown_it_py-4.0.0-py3-none-any.whl",
+      "sha256": "87327c59b172c5011896038353a81343b6754500a08cd7a4973bb48c6d578147",
+      "size": 87321,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "markdown2",
+      "canonicalName": "markdown2",
+      "version": "2.5.4",
+      "artifactKind": "wheel",
+      "filename": "markdown2-2.5.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b8/06/2697b5043c3ecb720ce0d243fc7cf5024c0b5b1e450506e9b21939019963/markdown2-2.5.4-py3-none-any.whl",
+      "sha256": "3c4b2934e677be7fec0e6f2de4410e116681f4ad50ec8e5ba7557be506d3f439",
+      "size": 49954,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "MarkupSafe",
+      "canonicalName": "markupsafe",
+      "version": "3.0.3",
+      "artifactKind": "wheel",
+      "filename": "markupsafe-3.0.3-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/83/8a/4414c03d3f891739326e1783338e48fb49781cc915b2e0ee052aa490d586/markupsafe-3.0.3-cp311-cp311-win_amd64.whl",
+      "sha256": "de8a88e63464af587c950061a5e6a67d3632e36df62b986892331d4620a35c01",
+      "size": 15077,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "matplotlib",
+      "canonicalName": "matplotlib",
+      "version": "3.10.8",
+      "artifactKind": "wheel",
+      "filename": "matplotlib-3.10.8-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/6f/d3/a4bbc01c237ab710a1f22b4da72f4ff6d77eb4c7735ea9811a94ae239067/matplotlib-3.10.8-cp311-cp311-win_amd64.whl",
+      "sha256": "18821ace09c763ec93aef5eeff087ee493a24051936d7b9ebcad9662f66501f9",
+      "size": 8135090,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "matplotlib-inline",
+      "canonicalName": "matplotlib-inline",
+      "version": "0.2.1",
+      "artifactKind": "wheel",
+      "filename": "matplotlib_inline-0.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/af/33/ee4519fa02ed11a94aef9559552f3b17bb863f2ecfe1a35dc7f548cde231/matplotlib_inline-0.2.1-py3-none-any.whl",
+      "sha256": "d56ce5156ba6085e00a9d54fead6ed29a9c47e215cd1bba2e976ef39f5710a76",
+      "size": 9516,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "mdurl",
+      "canonicalName": "mdurl",
+      "version": "0.1.2",
+      "artifactKind": "wheel",
+      "filename": "mdurl-0.1.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl",
+      "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+      "size": 9979,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "mpmath",
+      "canonicalName": "mpmath",
+      "version": "1.3.0",
+      "artifactKind": "wheel",
+      "filename": "mpmath-1.3.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+      "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+      "size": 536198,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "msgpack",
+      "canonicalName": "msgpack",
+      "version": "1.1.2",
+      "artifactKind": "wheel",
+      "filename": "msgpack-1.1.2-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/79/309d0e637f6f37e83c711f547308b91af02b72d2326ddd860b966080ef29/msgpack-1.1.2-cp311-cp311-win_amd64.whl",
+      "sha256": "d198d275222dc54244bf3327eb8cbe00307d220241d9cec4d306d49a44e85f68",
+      "size": 71633,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "multidict",
+      "canonicalName": "multidict",
+      "version": "6.7.1",
+      "artifactKind": "wheel",
+      "filename": "multidict-6.7.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/c9/68/f16a3a8ba6f7b6dc92a1f19669c0810bd2c43fc5a02da13b1cbf8e253845/multidict-6.7.1-cp311-cp311-win_amd64.whl",
+      "sha256": "bdbf9f3b332abd0cdb306e7c2113818ab1e922dc84b8f8fd06ec89ed2a19ab8b",
+      "size": 45981,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "multiprocess",
+      "canonicalName": "multiprocess",
+      "version": "0.70.18",
+      "artifactKind": "wheel",
+      "filename": "multiprocess-0.70.18-py311-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/4b/88/9039f2fed1012ef584751d4ceff9ab4a51e5ae264898f0b7cbf44340a859/multiprocess-0.70.18-py311-none-any.whl",
+      "sha256": "5aa6eef98e691281b3ad923be2832bf1c55dd2c859acd73e5ec53a66aae06a1d",
+      "size": 144462,
+      "wheelTags": [
+        "py311-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "networkx",
+      "canonicalName": "networkx",
+      "version": "3.4.2",
+      "artifactKind": "wheel",
+      "filename": "networkx-3.4.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b9/54/dd730b32ea14ea797530a4479b2ed46a6fb250f682a9cfb997e968bf0261/networkx-3.4.2-py3-none-any.whl",
+      "sha256": "df5d4365b724cf81b8c6a7312509d0c22386097011ad1abe274afd5e9d3bbc5f",
+      "size": 1723263,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "numba",
+      "canonicalName": "numba",
+      "version": "0.63.1",
+      "artifactKind": "wheel",
+      "filename": "numba-0.63.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/18/3f/a9b106e93c5bd7434e65f044bae0d204e20aa7f7f85d72ceb872c7c04216/numba-0.63.1-cp311-cp311-win_amd64.whl",
+      "sha256": "1ecbff7688f044b1601be70113e2fb1835367ee0b28ffa8f3adf3a05418c5c87",
+      "size": 2747262,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "numpy",
+      "canonicalName": "numpy",
+      "version": "2.2.6",
+      "artifactKind": "wheel",
+      "filename": "numpy-2.2.6-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/31/0a/f354fb7176b81747d870f7991dc763e157a934c717b67b58456bc63da3df/numpy-2.2.6-cp311-cp311-win_amd64.whl",
+      "sha256": "e8213002e427c69c45a52bbd94163084025f533a55a59d6f9c5b820774ef3303",
+      "size": 12907455,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "onnxruntime",
+      "canonicalName": "onnxruntime",
+      "version": "1.23.2",
+      "artifactKind": "wheel",
+      "filename": "onnxruntime-1.23.2-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/3a/db/1b4a62e23183a0c3fe441782462c0ede9a2a65c6bbffb9582fab7c7a0d38/onnxruntime-1.23.2-cp311-cp311-win_amd64.whl",
+      "sha256": "902c756d8b633ce0dedd889b7c08459433fbcf35e9c38d1c03ddc020f0648c6e",
+      "size": 13468349,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "orjson",
+      "canonicalName": "orjson",
+      "version": "3.11.7",
+      "artifactKind": "wheel",
+      "filename": "orjson-3.11.7-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/af/9e/55c776dffda3f381e0f07d010a4f5f3902bf48eaba1bb7684d301acd4924/orjson-3.11.7-cp311-cp311-win_amd64.whl",
+      "sha256": "6543001328aa857187f905308a028935864aefe9968af3848401b6fe80dbb471",
+      "size": 124941,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "packaging",
+      "canonicalName": "packaging",
+      "version": "26.0",
+      "artifactKind": "wheel",
+      "filename": "packaging-26.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b7/b9/c538f279a4e237a006a2c98387d081e9eb060d203d8ed34467cc0f0b9b53/packaging-26.0-py3-none-any.whl",
+      "sha256": "b36f1fef9334a5588b4166f8bcd26a14e521f2b55e6b9de3aaa80d3ff7a37529",
+      "size": 74366,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pandas",
+      "canonicalName": "pandas",
+      "version": "2.3.3",
+      "artifactKind": "wheel",
+      "filename": "pandas-2.3.3-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/8e/59/712db1d7040520de7a4965df15b774348980e6df45c129b8c64d0dbe74ef/pandas-2.3.3-cp311-cp311-win_amd64.whl",
+      "sha256": "f086f6fe114e19d92014a1966f43a3e62285109afe874f067f5abbdcbb10e59c",
+      "size": 11348702,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "parso",
+      "canonicalName": "parso",
+      "version": "0.8.6",
+      "artifactKind": "wheel",
+      "filename": "parso-0.8.6-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b6/61/fae042894f4296ec49e3f193aff5d7c18440da9e48102c3315e1bc4519a7/parso-0.8.6-py2.py3-none-any.whl",
+      "sha256": "2c549f800b70a5c4952197248825584cb00f033b29c692671d3bf08bf380baff",
+      "size": 106894,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "peft",
+      "canonicalName": "peft",
+      "version": "0.18.1",
+      "artifactKind": "wheel",
+      "filename": "peft-0.18.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b3/14/b4e3f574acf349ae6f61f9c000a77f97a3b315b4bb6ad03791e79ae4a568/peft-0.18.1-py3-none-any.whl",
+      "sha256": "0bf06847a3551e3019fc58c440cffc9a6b73e6e2962c95b52e224f77bbdb50f1",
+      "size": 556960,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pillow",
+      "canonicalName": "pillow",
+      "version": "12.1.1",
+      "artifactKind": "wheel",
+      "filename": "pillow-12.1.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/31/03/bef822e4f2d8f9d7448c133d0a18185d3cce3e70472774fffefe8b0ed562/pillow-12.1.1-cp311-cp311-win_amd64.whl",
+      "sha256": "fbfa2a7c10cc2623f412753cddf391c7f971c52ca40a3f65dc5039b2939e8563",
+      "size": 7031448,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "platformdirs",
+      "canonicalName": "platformdirs",
+      "version": "4.5.1",
+      "artifactKind": "wheel",
+      "filename": "platformdirs-4.5.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/cb/28/3bfe2fa5a7b9c46fe7e13c97bda14c895fb10fa2ebf1d0abb90e0cea7ee1/platformdirs-4.5.1-py3-none-any.whl",
+      "sha256": "d03afa3963c806a9bed9d5125c8f4cb2fdaf74a55ab60e5d59b3fde758104d31",
+      "size": 18731,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pooch",
+      "canonicalName": "pooch",
+      "version": "1.9.0",
+      "artifactKind": "wheel",
+      "filename": "pooch-1.9.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/2d/d4bf65e47cea8ff2c794a600c4fd1273a7902f268757c531e0ee9f18aa58/pooch-1.9.0-py3-none-any.whl",
+      "sha256": "f265597baa9f760d25ceb29d0beb8186c243d6607b0f60b83ecf14078dbc703b",
+      "size": 67175,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "prompt_toolkit",
+      "canonicalName": "prompt-toolkit",
+      "version": "3.0.52",
+      "artifactKind": "wheel",
+      "filename": "prompt_toolkit-3.0.52-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/84/03/0d3ce49e2505ae70cf43bc5bb3033955d2fc9f932163e84dc0779cc47f48/prompt_toolkit-3.0.52-py3-none-any.whl",
+      "sha256": "9aac639a3bbd33284347de5ad8d68ecc044b91a762dc39b7c21095fcd6a19955",
+      "size": 391431,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "propcache",
+      "canonicalName": "propcache",
+      "version": "0.4.1",
+      "artifactKind": "wheel",
+      "filename": "propcache-0.4.1-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/f4/78/6cce448e2098e9f3bfc91bb877f06aa24b6ccace872e39c53b2f707c4648/propcache-0.4.1-cp311-cp311-win_amd64.whl",
+      "sha256": "364426a62660f3f699949ac8c621aad6977be7126c5807ce48c0aeb8e7333ea6",
+      "size": 41637,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "protobuf",
+      "canonicalName": "protobuf",
+      "version": "3.19.6",
+      "artifactKind": "wheel",
+      "filename": "protobuf-3.19.6-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/32/27/1141a8232723dcb10a595cc0ce4321dcbbd5215300bf4acfc142343205bf/protobuf-3.19.6-py2.py3-none-any.whl",
+      "sha256": "14082457dc02be946f60b15aad35e9f5c69e738f80ebbc0900a19bc83734a5a4",
+      "size": 162648,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "psutil",
+      "canonicalName": "psutil",
+      "version": "7.2.2",
+      "artifactKind": "wheel",
+      "filename": "psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "sha256": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988",
+      "size": 137737,
+      "wheelTags": [
+        "cp37-abi3-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pure_eval",
+      "canonicalName": "pure-eval",
+      "version": "0.2.3",
+      "artifactKind": "wheel",
+      "filename": "pure_eval-0.2.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8e/37/efad0257dc6e593a18957422533ff0f87ede7c9c6ea010a2177d738fb82f/pure_eval-0.2.3-py3-none-any.whl",
+      "sha256": "1db8e35b67b3d218d818ae653e27f06c3aa420901fa7b081ca98cbedc874e0d0",
+      "size": 11842,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pyaml",
+      "canonicalName": "pyaml",
+      "version": "26.2.1",
+      "artifactKind": "wheel",
+      "filename": "pyaml-26.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/5d/f3/1f8651f23101e6fae41d0d504414c9722b0140bf0fc6acf87ac52e18aa41/pyaml-26.2.1-py3-none-any.whl",
+      "sha256": "6261c2f0a2f33245286c794ad6ec234be33a73d2b05427079fd343e2812a87cf",
+      "size": 27211,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pyarrow",
+      "canonicalName": "pyarrow",
+      "version": "23.0.0",
+      "artifactKind": "wheel",
+      "filename": "pyarrow-23.0.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/db/c7/d6581f03e9b9e44ea60b52d1750ee1a7678c484c06f939f45365a45f7eef/pyarrow-23.0.0-cp311-cp311-win_amd64.whl",
+      "sha256": "a149a647dbfe928ce8830a713612aa0b16e22c64feac9d1761529778e4d4eaa5",
+      "size": 27542646,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pycparser",
+      "canonicalName": "pycparser",
+      "version": "3.0",
+      "artifactKind": "wheel",
+      "filename": "pycparser-3.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl",
+      "sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+      "size": 48172,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pydantic",
+      "canonicalName": "pydantic",
+      "version": "2.12.5",
+      "artifactKind": "wheel",
+      "filename": "pydantic-2.12.5-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/5a/87/b70ad306ebb6f9b585f114d0ac2137d792b48be34d732d60e597c2f8465a/pydantic-2.12.5-py3-none-any.whl",
+      "sha256": "e561593fccf61e8a20fc46dfc2dfe075b8be7d0188df33f221ad1f0139180f9d",
+      "size": 463580,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pydantic_core",
+      "canonicalName": "pydantic-core",
+      "version": "2.41.5",
+      "artifactKind": "wheel",
+      "filename": "pydantic_core-2.41.5-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/11/66/f14d1d978ea94d1bc21fc98fcf570f9542fe55bfcc40269d4e1a21c19bf7/pydantic_core-2.41.5-cp311-cp311-win_amd64.whl",
+      "sha256": "76ee27c6e9c7f16f47db7a94157112a2f3a00e958bc626e2f4ee8bec5c328fbe",
+      "size": 2011305,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pydub",
+      "canonicalName": "pydub",
+      "version": "0.25.1",
+      "artifactKind": "wheel",
+      "filename": "pydub-0.25.1-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a6/53/d78dc063216e62fc55f6b2eebb447f6a4b0a59f55c8406376f76bf959b08/pydub-0.25.1-py2.py3-none-any.whl",
+      "sha256": "65617e33033874b59d87db603aa1ed450633288aefead953b30bded59cb599a6",
+      "size": 32327,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "Pygments",
+      "canonicalName": "pygments",
+      "version": "2.19.2",
+      "artifactKind": "wheel",
+      "filename": "pygments-2.19.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c7/21/705964c7812476f378728bdf590ca4b771ec72385c533964653c68e86bdc/pygments-2.19.2-py3-none-any.whl",
+      "sha256": "86540386c03d588bb81d44bc3928634ff26449851e99741617ecb9037ee5ec0b",
+      "size": 1225217,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pyloudnorm",
+      "canonicalName": "pyloudnorm",
+      "version": "0.2.0",
+      "artifactKind": "wheel",
+      "filename": "pyloudnorm-0.2.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/aa/b6/65a49a05614b2548edbba3aab118f2ebe7441dfd778accdcdce9f6567f20/pyloudnorm-0.2.0-py3-none-any.whl",
+      "sha256": "9bb69afb904f59d007a7f9ba3d75d16fb8aeef35c44d6df822a9f192d69cf13f",
+      "size": 10879,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pyparsing",
+      "canonicalName": "pyparsing",
+      "version": "3.3.2",
+      "artifactKind": "wheel",
+      "filename": "pyparsing-3.3.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/10/bd/c038d7cc38edc1aa5bf91ab8068b63d4308c66c4c8bb3cbba7dfbc049f9c/pyparsing-3.3.2-py3-none-any.whl",
+      "sha256": "850ba148bd908d7e2411587e247a1e4f0327839c40e2e5e6d05a007ecc69911d",
+      "size": 122781,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pyreadline3",
+      "canonicalName": "pyreadline3",
+      "version": "3.5.6",
+      "artifactKind": "wheel",
+      "filename": "pyreadline3-3.5.6-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/f7/5e/35c856e186b74678c24927847ad9895a51f1bc02a0c6126477a6c6040064/pyreadline3-3.5.6-py3-none-any.whl",
+      "sha256": "8449b734232e42a5dcd74048e39b60db2839a4c38cf3ae2bf7707d58b5389c0d",
+      "size": 85243,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "official PyPI release JSON"
+    },
+    {
+      "name": "pystoi",
+      "canonicalName": "pystoi",
+      "version": "0.4.1",
+      "artifactKind": "wheel",
+      "filename": "pystoi-0.4.1-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/1a/22/60cd92bd3ec00948800984410f4cf5ded5bd8e9b715729f3642efe0edb3d/pystoi-0.4.1-py2.py3-none-any.whl",
+      "sha256": "e277b671663d26d35a2416c9c8010a74084e6c3970354506398051a554896939",
+      "size": 8218,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "python-dateutil",
+      "canonicalName": "python-dateutil",
+      "version": "2.9.0.post0",
+      "artifactKind": "wheel",
+      "filename": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "sha256": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+      "size": 229892,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "python-multipart",
+      "canonicalName": "python-multipart",
+      "version": "0.0.22",
+      "artifactKind": "wheel",
+      "filename": "python_multipart-0.0.22-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/1b/d0/397f9626e711ff749a95d96b7af99b9c566a9bb5129b8e4c10fc4d100304/python_multipart-0.0.22-py3-none-any.whl",
+      "sha256": "2b2cd894c83d21bf49d702499531c7bafd057d730c201782048f7945d82de155",
+      "size": 24579,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "pytz",
+      "canonicalName": "pytz",
+      "version": "2025.2",
+      "artifactKind": "wheel",
+      "filename": "pytz-2025.2-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/81/c4/34e93fe5f5429d7570ec1fa436f1986fb1f00c3e0f43a589fe2bbcd22c3f/pytz-2025.2-py2.py3-none-any.whl",
+      "sha256": "5ddf76296dd8c44c26eb8f4b6f35488f3ccbf6fbbd7adee0b7262d43f0ec2f00",
+      "size": 509225,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "PyYAML",
+      "canonicalName": "pyyaml",
+      "version": "6.0.3",
+      "artifactKind": "wheel",
+      "filename": "pyyaml-6.0.3-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/da/e3/ea007450a105ae919a72393cb06f122f288ef60bba2dc64b26e2646fa315/pyyaml-6.0.3-cp311-cp311-win_amd64.whl",
+      "sha256": "9f3bfb4965eb874431221a3ff3fdcddc7e74e3b07799e0e84ca4a0f867d449bf",
+      "size": 158763,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "randomname",
+      "canonicalName": "randomname",
+      "version": "0.2.1",
+      "artifactKind": "sdist",
+      "filename": "randomname-0.2.1.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/e8/c2/525e9e9b458c3ca493d9bd0871f3ed9b51446d26fe82d462494de188f848/randomname-0.2.1.tar.gz",
+      "sha256": "b79b98302ba4479164b0a4f87995b7bebbd1d91012aeda483341e3e58ace520e",
+      "size": 64242,
+      "wheelTags": [],
+      "provenance": "official PyPI release JSON; user-provided exact digest"
+    },
+    {
+      "name": "regex",
+      "canonicalName": "regex",
+      "version": "2026.1.15",
+      "artifactKind": "wheel",
+      "filename": "regex-2026.1.15-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/0f/19/772cf8b5fc803f5c89ba85d8b1870a1ca580dc482aa030383a9289c82e44/regex-2026.1.15-cp311-cp311-win_amd64.whl",
+      "sha256": "e9bf3f0bbdb56633c07d7116ae60a576f846efdd86a8848f8d62b749e1209ca7",
+      "size": 277840,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "requests",
+      "canonicalName": "requests",
+      "version": "2.32.5",
+      "artifactKind": "wheel",
+      "filename": "requests-2.32.5-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/1e/db/4254e3eabe8020b458f1a747140d32277ec7a271daf1d235b70dc0b4e6e3/requests-2.32.5-py3-none-any.whl",
+      "sha256": "2462f94637a34fd532264295e186976db0f5d453d1cdd31473c85a6a161affb6",
+      "size": 64738,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "rich",
+      "canonicalName": "rich",
+      "version": "14.3.2",
+      "artifactKind": "wheel",
+      "filename": "rich-14.3.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/ef/45/615f5babd880b4bd7d405cc0dc348234c5ffb6ed1ea33e152ede08b2072d/rich-14.3.2-py3-none-any.whl",
+      "sha256": "08e67c3e90884651da3239ea668222d19bea7b589149d8014a21c633420dbb69",
+      "size": 309963,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "safehttpx",
+      "canonicalName": "safehttpx",
+      "version": "0.1.7",
+      "artifactKind": "wheel",
+      "filename": "safehttpx-0.1.7-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2e/a3/0f0b7d78e2f1eb9e8e1afbff1d2bff8d60144aee17aca51c065b516743dd/safehttpx-0.1.7-py3-none-any.whl",
+      "sha256": "c4f4a162db6993464d7ca3d7cc4af0ffc6515a606dfd220b9f82c6945d869cde",
+      "size": 8959,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "safetensors",
+      "canonicalName": "safetensors",
+      "version": "0.7.0",
+      "artifactKind": "wheel",
+      "filename": "safetensors-0.7.0-cp38-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/5d/e6/ec8471c8072382cb91233ba7267fd931219753bb43814cbc71757bfd4dab/safetensors-0.7.0-cp38-abi3-win_amd64.whl",
+      "sha256": "d1239932053f56f3456f32eb9625590cc7582e905021f94636202a864d470755",
+      "size": 341380,
+      "wheelTags": [
+        "cp38-abi3-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "scikit-learn",
+      "canonicalName": "scikit-learn",
+      "version": "1.7.2",
+      "artifactKind": "wheel",
+      "filename": "scikit_learn-1.7.2-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/9f/71/34ddbd21f1da67c7a768146968b4d0220ee6831e4bcbad3e03dd3eae88b6/scikit_learn-1.7.2-cp311-cp311-win_amd64.whl",
+      "sha256": "9b7ed8d58725030568523e937c43e56bc01cadb478fc43c042a9aca1dacb3ba1",
+      "size": 8894244,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "scipy",
+      "canonicalName": "scipy",
+      "version": "1.15.3",
+      "artifactKind": "wheel",
+      "filename": "scipy-1.15.3-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/ab/a7/0ddaf514ce8a8714f6ed243a2b391b41dbb65251affe21ee3077ec45ea9a/scipy-1.15.3-cp311-cp311-win_amd64.whl",
+      "sha256": "ae48a786a28412d744c62fd7816a4118ef97e5be0bee968ce8f0a2fba7acf3bb",
+      "size": 41246504,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "semantic-version",
+      "canonicalName": "semantic-version",
+      "version": "2.10.0",
+      "artifactKind": "wheel",
+      "filename": "semantic_version-2.10.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/6a/23/8146aad7d88f4fcb3a6218f41a60f6c2d4e3a72de72da1825dc7c8f7877c/semantic_version-2.10.0-py2.py3-none-any.whl",
+      "sha256": "de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177",
+      "size": 15552,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "sentencepiece",
+      "canonicalName": "sentencepiece",
+      "version": "0.1.99",
+      "artifactKind": "wheel",
+      "filename": "sentencepiece-0.1.99-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/cc/07/d6951e3b4079df819d76353302fc3e76835252e7e0b6366f96a03d87ea5f/sentencepiece-0.1.99-cp311-cp311-win_amd64.whl",
+      "sha256": "f90d73a6f81248a909f55d8e6ef56fec32d559e1e9af045f0b0322637cb8e5c7",
+      "size": 977544,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "sentry-sdk",
+      "canonicalName": "sentry-sdk",
+      "version": "2.53.0",
+      "artifactKind": "wheel",
+      "filename": "sentry_sdk-2.53.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/47/d4/2fdf854bc3b9c7f55219678f812600a20a138af2dd847d99004994eada8f/sentry_sdk-2.53.0-py2.py3-none-any.whl",
+      "sha256": "46e1ed8d84355ae54406c924f6b290c3d61f4048625989a723fd622aab838899",
+      "size": 437908,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "setuptools",
+      "canonicalName": "setuptools",
+      "version": "82.0.0",
+      "artifactKind": "wheel",
+      "filename": "setuptools-82.0.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e1/c6/76dc613121b793286a3f91621d7b75a2b493e0390ddca50f11993eadf192/setuptools-82.0.0-py3-none-any.whl",
+      "sha256": "70b18734b607bd1da571d097d236cfcfacaf01de45717d59e6e04b96877532e0",
+      "size": 1003468,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "shellingham",
+      "canonicalName": "shellingham",
+      "version": "1.5.4",
+      "artifactKind": "wheel",
+      "filename": "shellingham-1.5.4-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl",
+      "sha256": "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+      "size": 9755,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "silentcipher",
+      "canonicalName": "silentcipher",
+      "version": "1.0.5",
+      "artifactKind": "vcs",
+      "filename": "silentcipher-1.0.5-d46d7d0893a5.tar.gz",
+      "url": "https://codeload.github.com/SesameAILabs/silentcipher/legacy.tar.gz/d46d7d0893a583d8968ab3a6626e2289faec9152",
+      "sha256": "a57445655be53c106014333f766295d6e59746afb6059ccdfa6f30d102bc82ae",
+      "size": 6022779,
+      "wheelTags": [],
+      "repository": "https://github.com/SesameAILabs/silentcipher.git",
+      "commit": "d46d7d0893a583d8968ab3a6626e2289faec9152",
+      "provenance": "official GitHub codeload archive for exact uv.lock commit"
+    },
+    {
+      "name": "six",
+      "canonicalName": "six",
+      "version": "1.17.0",
+      "artifactKind": "wheel",
+      "filename": "six-1.17.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+      "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+      "size": 11050,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "smmap",
+      "canonicalName": "smmap",
+      "version": "5.0.2",
+      "artifactKind": "wheel",
+      "filename": "smmap-5.0.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/04/be/d09147ad1ec7934636ad912901c5fd7667e1c858e19d355237db0d0cd5e4/smmap-5.0.2-py3-none-any.whl",
+      "sha256": "b30115f0def7d7531d22a0fb6502488d879e75b260a9db4d0819cfb25403af5e",
+      "size": 24303,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "soundfile",
+      "canonicalName": "soundfile",
+      "version": "0.13.1",
+      "artifactKind": "wheel",
+      "filename": "soundfile-0.13.1-py2.py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/14/e9/6b761de83277f2f02ded7e7ea6f07828ec78e4b229b80e4ca55dd205b9dc/soundfile-0.13.1-py2.py3-none-win_amd64.whl",
+      "sha256": "1e70a05a0626524a69e9f0f4dd2ec174b4e9567f4d8b6c11d38b5c289be36ee9",
+      "size": 1019162,
+      "wheelTags": [
+        "py3-none-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "soxr",
+      "canonicalName": "soxr",
+      "version": "1.0.0",
+      "artifactKind": "wheel",
+      "filename": "soxr-1.0.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/a7/628479336206959463d08260bffed87905e7ba9e3bd83ca6b405a0736e94/soxr-1.0.0-cp311-cp311-win_amd64.whl",
+      "sha256": "9f417c3d69236051cf5a1a7bad7c4bff04eb3d8fcaa24ac1cb06e26c8d48d8dc",
+      "size": 173814,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "stack-data",
+      "canonicalName": "stack-data",
+      "version": "0.6.3",
+      "artifactKind": "wheel",
+      "filename": "stack_data-0.6.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852e2ec9b22edecf1daa58175c090266e9f6c64afcd81d91/stack_data-0.6.3-py3-none-any.whl",
+      "sha256": "d5558e0c25a4cb0853cddad3d77da9891a08cb85dd9f9f91b9f8cd66e511e695",
+      "size": 24521,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "starlette",
+      "canonicalName": "starlette",
+      "version": "0.52.1",
+      "artifactKind": "wheel",
+      "filename": "starlette-0.52.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/81/0d/13d1d239a25cbfb19e740db83143e95c772a1fe10202dda4b76792b114dd/starlette-0.52.1-py3-none-any.whl",
+      "sha256": "0029d43eb3d273bc4f83a08720b4912ea4b071087a3b48db01b7c839f7954d74",
+      "size": 74272,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "sympy",
+      "canonicalName": "sympy",
+      "version": "1.14.0",
+      "artifactKind": "wheel",
+      "filename": "sympy-1.14.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+      "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+      "size": 6299353,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tensorboard",
+      "canonicalName": "tensorboard",
+      "version": "2.20.0",
+      "artifactKind": "wheel",
+      "filename": "tensorboard-2.20.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/9c/d9/a5db55f88f258ac669a92858b70a714bbbd5acd993820b41ec4a96a4d77f/tensorboard-2.20.0-py3-none-any.whl",
+      "sha256": "9dc9f978cb84c0723acf9a345d96c184f0293d18f166bb8d59ee098e6cfaaba6",
+      "size": 5525680,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tensorboard-data-server",
+      "canonicalName": "tensorboard-data-server",
+      "version": "0.7.2",
+      "artifactKind": "wheel",
+      "filename": "tensorboard_data_server-0.7.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/7a/13/e503968fefabd4c6b2650af21e110aa8466fe21432cd7c43a84577a89438/tensorboard_data_server-0.7.2-py3-none-any.whl",
+      "sha256": "7e0610d205889588983836ec05dc098e80f97b7e7bbff7e994ebb78f578d0ddb",
+      "size": 2356,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "termcolor",
+      "canonicalName": "termcolor",
+      "version": "3.3.0",
+      "artifactKind": "wheel",
+      "filename": "termcolor-3.3.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/33/d1/8bb87d21e9aeb323cc03034f5eaf2c8f69841e40e4853c2627edf8111ed3/termcolor-3.3.0-py3-none-any.whl",
+      "sha256": "cf642efadaf0a8ebbbf4bc7a31cec2f9b5f21a9f726f4ccbb08192c9c26f43a5",
+      "size": 7734,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "threadpoolctl",
+      "canonicalName": "threadpoolctl",
+      "version": "3.6.0",
+      "artifactKind": "wheel",
+      "filename": "threadpoolctl-3.6.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/32/d5/f9a850d79b0851d1d4ef6456097579a9005b31fea68726a4ae5f2d82ddd9/threadpoolctl-3.6.0-py3-none-any.whl",
+      "sha256": "43a0b8fd5a2928500110039e43a5eed8480b918967083ea48dc3ab9f13c4a7fb",
+      "size": 18638,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tokenizers",
+      "canonicalName": "tokenizers",
+      "version": "0.22.2",
+      "artifactKind": "wheel",
+      "filename": "tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/65/71/0670843133a43d43070abeb1949abfdef12a86d490bea9cd9e18e37c5ff7/tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+      "sha256": "c9ea31edff2968b44a88f97d784c2f16dc0729b8b143ed004699ebca91f05c48",
+      "size": 2747786,
+      "wheelTags": [
+        "cp39-abi3-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tomlkit",
+      "canonicalName": "tomlkit",
+      "version": "0.13.3",
+      "artifactKind": "wheel",
+      "filename": "tomlkit-0.13.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/bd/75/8539d011f6be8e29f339c42e633aae3cb73bffa95dd0f9adec09b9c58e85/tomlkit-0.13.3-py3-none-any.whl",
+      "sha256": "c89c649d79ee40629a9fda55f8ace8c6a1b42deb912b2a8fd8d942ddadb606b0",
+      "size": 38901,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torch",
+      "canonicalName": "torch",
+      "version": "2.10.0+cu128",
+      "artifactKind": "wheel",
+      "filename": "torch-2.10.0+cu128-cp311-cp311-win_amd64.whl",
+      "url": "https://download-r2.pytorch.org/whl/cu128/torch-2.10.0%2Bcu128-cp311-cp311-win_amd64.whl",
+      "sha256": "3523fda6e2cfab2b04ae09b1424681358e508bb3faa11ceb67004113d5e7acad",
+      "size": 2867372330,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://download.pytorch.org/whl/cu128",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torch-stoi",
+      "canonicalName": "torch-stoi",
+      "version": "0.2.3",
+      "artifactKind": "wheel",
+      "filename": "torch_stoi-0.2.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a3/92/ead346e904390a53e71b5da2df7e7839abb16e967ba07fa15addf1f9f37c/torch_stoi-0.2.3-py3-none-any.whl",
+      "sha256": "6eee85e33b42fe843a2150de46000f72e7b87cbeb19ae6ab9bbd94b6ec6b3cd2",
+      "size": 8146,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torchao",
+      "canonicalName": "torchao",
+      "version": "0.16.0",
+      "artifactKind": "wheel",
+      "filename": "torchao-0.16.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/d0/3d/0c5a5833a135a045510e06c06b3d4cf316b06d59415bc21e0b021a000cc8/torchao-0.16.0-py3-none-any.whl",
+      "sha256": "d0a8d773351fd17b95fee81dfbcbf98577b567dcdbec47d221b0ee258432101d",
+      "size": 1164150,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torchaudio",
+      "canonicalName": "torchaudio",
+      "version": "2.10.0+cu128",
+      "artifactKind": "wheel",
+      "filename": "torchaudio-2.10.0+cu128-cp311-cp311-win_amd64.whl",
+      "url": "https://download-r2.pytorch.org/whl/cu128/torchaudio-2.10.0%2Bcu128-cp311-cp311-win_amd64.whl",
+      "sha256": "680fb8dd4e682ecb67c9465ffb3c08cf87926a08b2431eddfc527cc5facefdab",
+      "size": 1950314,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://download.pytorch.org/whl/cu128",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torchcodec",
+      "canonicalName": "torchcodec",
+      "version": "0.10.0",
+      "artifactKind": "wheel",
+      "filename": "torchcodec-0.10.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/74/f1/75d70391de0581069864b3c204bb7e463a2b3b32e840ff9d103688a6db94/torchcodec-0.10.0-cp311-cp311-win_amd64.whl",
+      "sha256": "f51d9435d3c75c0b55f5dc64a22ce9cfb58ac19013cdd8ce572a523ef75e2b58",
+      "size": 2219702,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "torchdata",
+      "canonicalName": "torchdata",
+      "version": "0.11.0",
+      "artifactKind": "wheel",
+      "filename": "torchdata-0.11.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/95/d4/af694ef718aedbe95a72760ab9ff7a6a7a44ace2d7f70c27bfeb67c5c503/torchdata-0.11.0-py3-none-any.whl",
+      "sha256": "52b940fbbe0e00fb21cabddf528449d1bec5bfb0d0823b7487b15f951658ee33",
+      "size": 61968,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tqdm",
+      "canonicalName": "tqdm",
+      "version": "4.67.3",
+      "artifactKind": "wheel",
+      "filename": "tqdm-4.67.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/16/e1/3079a9ff9b8e11b846c6ac5c8b5bfb7ff225eee721825310c91b3b50304f/tqdm-4.67.3-py3-none-any.whl",
+      "sha256": "ee1e4c0e59148062281c49d80b25b67771a127c85fc9676d3be5f243206826bf",
+      "size": 78374,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "traitlets",
+      "canonicalName": "traitlets",
+      "version": "5.14.3",
+      "artifactKind": "wheel",
+      "filename": "traitlets-5.14.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/00/c0/8f5d070730d7836adc9c9b6408dec68c6ced86b304a9b26a14df072a6e8c/traitlets-5.14.3-py3-none-any.whl",
+      "sha256": "b74e89e397b1ed28cc831db7aea759ba6640cb3de13090ca145426688ff1ac4f",
+      "size": 85359,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "transformers",
+      "canonicalName": "transformers",
+      "version": "5.12.1",
+      "artifactKind": "wheel",
+      "filename": "transformers-5.12.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/df/56/bbd60dd8668055803bf8ba55a81f9b8a8b31497f620109a9671d26a2076d/transformers-5.12.1-py3-none-any.whl",
+      "sha256": "2a5e109d2021265df7098ffbb738295acaf5ad256f12cbc586db2ea4dcbb1a8a",
+      "size": 11150587,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "typer",
+      "canonicalName": "typer",
+      "version": "0.24.1",
+      "artifactKind": "wheel",
+      "filename": "typer-0.24.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/4a/91/48db081e7a63bb37284f9fbcefda7c44c277b18b0e13fbc36ea2335b71e6/typer-0.24.1-py3-none-any.whl",
+      "sha256": "112c1f0ce578bfb4cab9ffdabc68f031416ebcc216536611ba21f04e9aa84c9e",
+      "size": 56085,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "typing_extensions",
+      "canonicalName": "typing-extensions",
+      "version": "4.15.0",
+      "artifactKind": "wheel",
+      "filename": "typing_extensions-4.15.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/18/67/36e9267722cc04a6b9f15c7f3441c2363321a3ea07da7ae0c0707beb2a9c/typing_extensions-4.15.0-py3-none-any.whl",
+      "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548",
+      "size": 44614,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "typing-inspection",
+      "canonicalName": "typing-inspection",
+      "version": "0.4.2",
+      "artifactKind": "wheel",
+      "filename": "typing_inspection-0.4.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/dc/9b/47798a6c91d8bdb567fe2698fe81e0c6b7cb7ef4d13da4114b41d239f65d/typing_inspection-0.4.2-py3-none-any.whl",
+      "sha256": "4ed1cacbdc298c220f1bd249ed5287caa16f34d44ef4e9c3d0cbad5b521545e7",
+      "size": 14611,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "tzdata",
+      "canonicalName": "tzdata",
+      "version": "2025.3",
+      "artifactKind": "wheel",
+      "filename": "tzdata-2025.3-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c7/b0/003792df09decd6849a5e39c28b513c06e84436a54440380862b5aeff25d/tzdata-2025.3-py2.py3-none-any.whl",
+      "sha256": "06a47e5700f3081aab02b2e513160914ff0694bce9947d6b76ebd6bf57cfc5d1",
+      "size": 348521,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "urllib3",
+      "canonicalName": "urllib3",
+      "version": "2.6.3",
+      "artifactKind": "wheel",
+      "filename": "urllib3-2.6.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/39/08/aaaad47bc4e9dc8c725e68f9d04865dbcb2052843ff09c97b08904852d84/urllib3-2.6.3-py3-none-any.whl",
+      "sha256": "bf272323e553dfb2e87d9bfd225ca7b0f467b919d7bbd355436d3fd37cb0acd4",
+      "size": 131584,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "uvicorn",
+      "canonicalName": "uvicorn",
+      "version": "0.41.0",
+      "artifactKind": "wheel",
+      "filename": "uvicorn-0.41.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/83/e4/d04a086285c20886c0daad0e026f250869201013d18f81d9ff5eada73a88/uvicorn-0.41.0-py3-none-any.whl",
+      "sha256": "29e35b1d2c36a04b9e180d4007ede3bcb32a85fbdfd6c6aeb3f26839de088187",
+      "size": 68783,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "wandb",
+      "canonicalName": "wandb",
+      "version": "0.25.0",
+      "artifactKind": "wheel",
+      "filename": "wandb-0.25.0-py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/25/97/460f6cb738aaa39b4eb2e6b4c630b2ae4321cdd70a79d5955ea75a878981/wandb-0.25.0-py3-none-win_amd64.whl",
+      "sha256": "78307ac0b328f2dc334c8607bec772851215584b62c439eb320c4af4fb077a00",
+      "size": 24604122,
+      "wheelTags": [
+        "py3-none-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "wcwidth",
+      "canonicalName": "wcwidth",
+      "version": "0.6.0",
+      "artifactKind": "wheel",
+      "filename": "wcwidth-0.6.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/68/5a/199c59e0a824a3db2b89c5d2dade7ab5f9624dbf6448dc291b46d5ec94d3/wcwidth-0.6.0-py3-none-any.whl",
+      "sha256": "1a3a1e510b553315f8e146c54764f4fb6264ffad731b3d78088cdb1478ffbdad",
+      "size": 94189,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "Werkzeug",
+      "canonicalName": "werkzeug",
+      "version": "3.1.5",
+      "artifactKind": "wheel",
+      "filename": "werkzeug-3.1.5-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/ad/e4/8d97cca767bcc1be76d16fb76951608305561c6e056811587f36cb1316a8/werkzeug-3.1.5-py3-none-any.whl",
+      "sha256": "5111e36e91086ece91f93268bb39b4a35c1e6f1feac762c9c822ded0a4e322dc",
+      "size": 225025,
+      "wheelTags": [
+        "py3-none-any"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "xxhash",
+      "canonicalName": "xxhash",
+      "version": "3.6.0",
+      "artifactKind": "wheel",
+      "filename": "xxhash-3.6.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/65/79/9d24d7f53819fe301b231044ea362ce64e86c74f6e8c8e51320de248b3e5/xxhash-3.6.0-cp311-cp311-win_amd64.whl",
+      "sha256": "26734cdc2d4ffe449b41d186bbeac416f704a482ed835d375a5c0cb02bc63fef",
+      "size": 31481,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    },
+    {
+      "name": "yarl",
+      "canonicalName": "yarl",
+      "version": "1.22.0",
+      "artifactKind": "wheel",
+      "filename": "yarl-1.22.0-cp311-cp311-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/f7/149bb6f45f267cb5c074ac40c01c6b3ea6d8a620d34b337f6321928a1b4d/yarl-1.22.0-cp311-cp311-win_amd64.whl",
+      "sha256": "078278b9b0b11568937d9509b589ee83ef98ed6d561dfe2020e24a9fd08eaa2b",
+      "size": 86858,
+      "wheelTags": [
+        "cp311-cp311-win_amd64"
+      ],
+      "index": "https://pypi.org/simple",
+      "provenance": "managed uv.lock exact record"
+    }
+  ]
+}
