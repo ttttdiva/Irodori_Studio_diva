@@ -4,8 +4,8 @@ import { validateReadings } from "./reading-annotations.js";
 
 export const MAX_LINE_TAKES = 4;
 
-export function synthesisInputKey(line, voice) {
-  const { voice_profile_id, ...payload } = buildSynthesisPayload({ line, voice });
+export function synthesisInputKey(line, voice, irodoriVersion) {
+  const { voice_profile_id, ...payload } = buildSynthesisPayload({ line, voice, irodoriVersion });
   return JSON.stringify(payload);
 }
 

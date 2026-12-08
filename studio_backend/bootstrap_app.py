@@ -16,9 +16,11 @@ from studio_backend.backend_manager import (
     apply_external_backend_path,
     environment_tools,
 )
+from studio_backend.caption_presets import create_caption_presets_router
 from studio_backend.diagnostics import build_capabilities
 from studio_backend.drama3_service import Drama3ServiceManager, discover_drama3_config
 from studio_backend.hf_cache import apply_hugging_face_environment
+from studio_backend.llm_providers import create_llm_router
 from studio_backend.models import (
     BackendInstallRequest,
     BackendUpdateRequest,
@@ -53,7 +55,9 @@ def create_bootstrap_app(studio_root: Path) -> FastAPI:
     voice_profile_store = VoiceProfileStore(voice_dir / "profiles.json")
     model_status: dict[str, Any] = {"loaded": False, "setup_required": True}
 
-    app = FastAPI(title="Irodori Studio Setup API", version="0.4.0")
+    app = FastAPI(title="Irodori Studio Setup API", version="0.5.0")
+    app.include_router(create_llm_router(workspace))
+    app.include_router(create_caption_presets_router(voice_profile_store, voice_dir / "caption-presets.json"))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -62,7 +66,7 @@ def create_bootstrap_app(studio_root: Path) -> FastAPI:
             "http://terminal.local:4173",
         ],
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
 

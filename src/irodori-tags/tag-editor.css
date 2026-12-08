@@ -1,6 +1,6 @@
 .irodori-tag-editor{position:relative;display:block;flex:1;min-width:0;width:100%}
 .irodori-tag-editor>textarea{width:100%;box-sizing:border-box}
-.irodori-tag-menu{position:absolute;left:0;right:0;top:calc(100% - 22px);z-index:80;background:#202329;color:#f0f1f3;border:1px solid #525965;border-radius:7px;box-shadow:0 8px 22px #0005;max-height:320px;overflow:auto;font-size:13px}
+.irodori-tag-menu{position:fixed;z-index:10000;background:#202329;color:#f0f1f3;border:1px solid #525965;border-radius:7px;box-shadow:0 8px 22px #0005;max-height:min(320px,40vh);overflow:auto;font-size:13px}
 .irodori-tag-option{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;cursor:pointer;overflow-wrap:anywhere}
 .irodori-tag-option.is-active,.irodori-tag-option:hover{background:#394452}
 .irodori-tag-option small{font-size:11px;color:#c4c7cf;flex-shrink:0}

@@ -195,6 +195,12 @@ public sealed class StudioMainForm : Form
 
         CoreWebView2 core = webView.CoreWebView2 ?? throw new InvalidOperationException("WebView2 did not initialize.");
         core.NavigationStarting += OnNavigationStarting;
+        core.NavigationCompleted += (_, args) =>
+        {
+            if (!args.IsSuccess || _closing) return;
+            _statusLabel.Hide();
+            _detailLabel.Hide();
+        };
         core.NewWindowRequested += OnNewWindowRequested;
         core.PermissionRequested += OnPermissionRequested;
         core.DownloadStarting += OnDownloadStarting;
@@ -279,6 +285,9 @@ public sealed class StudioMainForm : Form
         }
 
         _closing = true;
+        _webView?.Hide();
+        _statusLabel.Show();
+        _detailLabel.Show();
         SetStatus("Irodori Studioを終了しています");
         SetDetail("バックエンドを終了しています…");
         _lifecycleCancellation.Cancel();

@@ -1,4 +1,5 @@
 import React, { forwardRef, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loadIrodoriTags, findContext, suggestions, acceptTag, wrapTag, SCOPED_TAGS, TIER_LABELS } from "./core.js";
 import "./tag-editor.css";
 
@@ -7,7 +8,13 @@ export const IrodoriTagTextarea = forwardRef(function IrodoriTagTextarea({
 }, forwardedRef) {
   const ref=useRef(null), id=useId(), selected=useRef({start:0,end:0}), composing=useRef(false);
   const [rows,setRows]=useState([]), [menu,setMenu]=useState(null), [active,setActive]=useState(0);
-  const [tools,setTools]=useState(false), [loadError,setLoadError]=useState(false);
+  const [tools,setTools]=useState(false), [loadError,setLoadError]=useState(false), [position,setPosition]=useState(null);
+  useEffect(()=>{
+    if(!menu)return;
+    const update=()=>{const r=ref.current?.getBoundingClientRect();if(r){const width=Math.min(Math.max(r.width,260),window.innerWidth-8);setPosition({left:Math.max(4,Math.min(r.left,window.innerWidth-width-4)),top:Math.max(4,Math.min(r.bottom,window.innerHeight-180)),width});}};
+    update();window.addEventListener("resize",update);window.addEventListener("scroll",update,true);
+    return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);};
+  },[menu]);
   useEffect(()=>{
     if(!enabled){setMenu(null);setTools(false);return;}
     let live=true;
@@ -26,7 +33,12 @@ export const IrodoriTagTextarea = forwardRef(function IrodoriTagTextarea({
   }
   function replace(result){
     setMenu(null);setTools(false);
-    onValueChange(result.text);
+    const el=ref.current;
+    if(el){
+      // An editing command preserves the browser's native undo stack.
+      el.focus();el.setSelectionRange(0,el.value.length);
+      if(!document.execCommand("insertText",false,result.text)) onValueChange(result.text);
+    }else onValueChange(result.text);
     selected.current={start:result.caret,end:result.caret};
     requestAnimationFrame(()=>{if(ref.current){ref.current.focus();ref.current.setSelectionRange(result.caret,result.caret);}});
   }
@@ -35,7 +47,7 @@ export const IrodoriTagTextarea = forwardRef(function IrodoriTagTextarea({
     replace(acceptTag(menu.source,menu.caret,menu.ctx,menu.items[index].tag));
   }
   function keydown(e){
-    if(enabled&&menu&&!e.nativeEvent.isComposing&&e.keyCode!==229){
+    if(enabled&&menu&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){
       if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();setActive((active+(e.key==="ArrowDown"?1:menu.items.length-1))%menu.items.length);return;}
       if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();e.stopPropagation();accept(active);return;}
       if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setMenu(null);return;}
@@ -55,12 +67,12 @@ export const IrodoriTagTextarea = forwardRef(function IrodoriTagTextarea({
   if(!enabled||props.readOnly||props.disabled)return textarea;
   return <div className="irodori-tag-editor">
     {textarea}
-    {menu&&<div className="irodori-tag-menu" id={id} role="listbox" aria-label="Irodori v5 タグ候補">
+    {menu&&position&&createPortal(<div className="irodori-tag-menu" style={position} id={id} role="listbox" aria-label="Irodori v5 タグ候補">
       {menu.items.map((item,i)=><div role="option" aria-selected={i===active} id={id+"-"+i} key={item.tag} className={"irodori-tag-option"+(i===active?" is-active":"")} onMouseDown={e=>{e.preventDefault();accept(i);}}>
-        <span>{menu.ctx.kind==="free"?item.tag:menu.ctx.kind==="close"?"</"+item.tag+">":"<"+item.tag+">…</"+item.tag+">"}</span>
-        {item.tier?<small data-tier={item.tier}>{TIER_LABELS[item.tier]}</small>:<small>{item.meaning}</small>}
+        <span>{menu.ctx.kind==="free"?item.tag:menu.ctx.kind==="close"?"</"+item.tag+">":"<"+item.tag+">…</"+item.tag+">"}{item.meaning&&` · ${item.meaning}`}</span>
+        {item.tier?<small data-tier={item.tier}>{TIER_LABELS[item.tier]}</small>:null}
       </div>)}
-    </div>}
+    </div>,document.body)}
     {showTools&&!props.readOnly&&!props.disabled&&<div className="irodori-tag-tools">
       <button type="button" aria-expanded={tools} onMouseDown={e=>e.preventDefault()} onClick={()=>{setMenu(null);setTools(!tools);}}>演技タグ ▾</button>
       {tools&&<div className="irodori-tag-tools-panel">

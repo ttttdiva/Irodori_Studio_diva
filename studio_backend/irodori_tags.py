@@ -64,8 +64,31 @@ def guide(direction: str = "") -> str:
     )
 
 
+def _paired_scope_positions(text: str) -> set[int]:
+    stack: list[re.Match] = []
+    paired: set[int] = set()
+    for match in _ANNOTATION.finditer(text):
+        name = match.group(2)
+        if name not in SCOPED:
+            continue
+        if not match.group(0).startswith("</"):
+            stack.append(match)
+        elif stack and stack[-1].group(2) == name:
+            start = stack.pop()
+            paired.update((start.start(), match.start()))
+        else:
+            stack.clear()
+    return paired
+
+
 def plain_text(text: str) -> str:
-    return _ANNOTATION.sub(lambda m: "" if m.group(1) is not None or m.group(2) in SCOPED else m.group(0), text)
+    paired = _paired_scope_positions(text)
+    def strip_annotation(match: re.Match) -> str:
+        if match.group(1) is not None:
+            parts = match.group(1).split(",")
+            return "" if all(_DESCRIPTION.fullmatch(part.strip()) for part in parts) else match.group(0)
+        return "" if match.start() in paired else match.group(0)
+    return _ANNOTATION.sub(strip_annotation, text)
 
 
 def validate_annotation(original: str, annotated: str) -> list[str]:
@@ -73,27 +96,27 @@ def validate_annotation(original: str, annotated: str) -> list[str]:
         raise ValueError("LLMのタグ付きテキストが空、または長すぎます")
     if plain_text(original) != plain_text(annotated):
         raise ValueError("LLMが読み上げ本文を変更したため、結果を適用できません")
-    stack: list[str] = []
+    paired = _paired_scope_positions(annotated)
     unknown: list[str] = []
     for match in _ANNOTATION.finditer(annotated):
         if match.group(1) is not None:
+            # Non-annotation brackets are spoken source text, not tag syntax.
+            if not all(_DESCRIPTION.fullmatch(part.strip()) for part in match.group(1).split(",")):
+                continue
             for description in match.group(1).split(","):
                 tag = description.strip()
-                if not _DESCRIPTION.fullmatch(tag):
-                    raise ValueError("演技タグは短い英語の小文字で指定してください")
                 if tag not in official_tags() and tag not in unknown:
                     unknown.append(tag)
         else:
             name = match.group(2)
             if name not in SCOPED:
-                raise ValueError("未対応の範囲指定タグです")
-            if match.group(0).startswith("</"):
-                if not stack or stack.pop() != name:
-                    raise ValueError("範囲指定タグの開始・終了が一致しません")
-            else:
-                stack.append(name)
-    if stack:
-        raise ValueError("閉じられていない範囲指定タグがあります")
+                # Unknown angle-bracket text is literal, and plain_text has
+                # already verified that it was preserved from the source.
+                continue
+            # Unpaired source markers remain literal text; newly introduced
+            # markers already fail the plain-text preservation check above.
+            if match.start() not in paired:
+                continue
     return unknown
 
 

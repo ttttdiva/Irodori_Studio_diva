@@ -1,5 +1,13 @@
 # Changelog
 
+## DIVA v0.5.0 — 2026-12-08
+
+- Rebuilt the generation workspace around a resizable three-pane dialogue editor with keyboard navigation, playback, a command palette and an inline status bar.
+- Added voice-specific caption presets with copied per-dialogue settings, defaults and explicit reapplication. Existing project lines and takes remain compatible.
+- Moved AI direction into the dialogue editor. Provider settings, model discovery and saved selection work in standalone Studio. Windows protects saved API keys with DPAPI.
+- Added a searchable performance-tag reference with favorites, history and insertion, alongside Japanese descriptions and frequency in completion.
+- Corrected legacy reference voice routing and freed the native startup log area for the workspace after navigation.
+
 ## DIVA public release v0.4.0 — 2026-12-08
 
 - Added Irodori-TTS v5 Small in a separate inference runtime, preserving earlier model compatibility.

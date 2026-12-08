@@ -119,3 +119,12 @@ applicable law and permission to use reference voices.
 - Source: [Aratako/Irodori-TTS, docs/tags.csv](https://github.com/Aratako/Irodori-TTS/blob/2cb61fbec0594815809cb59ed01487b1c7157060/docs/tags.csv).
 - 17,425 descriptions and their original frequency tiers are retained in JSON.
 - MIT license: [studio_backend/irodori_tags_LICENSE](studio_backend/irodori_tags_LICENSE). The inference runtime and model weights are installed separately; no weights or voice recordings are bundled.
+
+## Irodori v5 tag translations
+
+The Japanese descriptions in `studio_backend/irodori_tags_ja.json` were generated
+using [CyberAgent CAT-Translate-1.4b](https://huggingface.co/cyberagent/CAT-Translate-1.4b)
+at revision `254120945fd9a61278ac2171ab07c831d56838fa` (MIT License), followed by
+automated cleanup and selected manual corrections. The translations are machine
+generated and can contain errors; the official English tags and frequency tiers
+remain in the separate upstream dictionary. Model weights are not included.

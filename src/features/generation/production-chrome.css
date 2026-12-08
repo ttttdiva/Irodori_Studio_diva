@@ -1,0 +1,46 @@
+.app-shell.production-shell { grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 0; overflow: hidden; }
+.topbar.production-topbar { display: flex; flex-wrap: wrap; gap: 5px 12px; min-height: 43px; padding: 5px 8px; box-shadow: none; }
+.production-topbar .brand-mark { width: 29px; height: 29px; border-radius: 6px; }
+.production-topbar .brand-mark svg { width: 18px; height: 18px; }
+.production-topbar .brand-block div { display: none; }
+.production-topbar .view-switcher { gap: 1px; padding: 2px; border-radius: 7px; }
+.production-topbar .view-switcher button { min-height: 27px; gap: 4px; padding: 0 7px; border-radius: 4px; font-size: 12px; }
+.production-topbar .view-switcher button svg { width: 15px; height: 15px; }
+.production-header-controls { display: flex; flex: 1 1 650px; align-items: center; flex-wrap: wrap; gap: 5px; }
+.production-project, .production-model { display: flex; align-items: center; gap: 5px; min-width: 94px; max-width: 175px; height: 29px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 12px; }
+.production-project strong, .production-model span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.production-project svg, .production-model svg { flex-shrink: 0; }
+.production-model-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--soft-muted); }
+.production-model-dot.loaded { background: var(--success); }
+.production-header-controls .director-selectors { flex: 1 1 250px; min-width: 0; }
+.production-header-controls .director-selectors select { height: 29px; padding: 0 4px; font-size: 12px; }
+.director-connection { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.production-header-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.production-header-actions .icon-button, .production-editor-toolbar .icon-button { width: 29px; height: 29px; border-radius: 5px; }
+.production-audio { position: relative; }
+.production-audio summary { cursor: pointer; list-style: none; }
+.production-audio summary::-webkit-details-marker { display: none; }
+.production-audio-panel { position: absolute; top: calc(100% + 5px); right: 0; z-index: 2; display: grid; gap: 8px; width: min(274px, 90vw); padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); box-shadow: var(--shadow); }
+.production-audio-panel .playback-volume, .production-audio-panel .audio-output-control { width: 100%; max-width: none; }
+.production-editor { min-width: 0; padding: 0 7px 9px; }
+.production-editor-toolbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 37px; padding: 3px 1px; background: var(--canvas); font-size: 13px; }
+.production-editor-toolbar small { margin-left: 3px; color: var(--muted); font-weight: 500; }
+.production-editor-toolbar > div { display: flex; align-items: center; gap: 5px; }
+.production-first-line { padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 5px; background: var(--paper); }
+.production-default-voice { display: grid; place-items: center; flex: none; width: 23px; height: 23px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--muted); }
+.production-default-voice[aria-pressed="true"] { color: var(--accent-dark); border-color: var(--accent); }
+.production-shortcuts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+.production-shortcuts kbd, .production-command-list kbd { padding: 1px 4px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--muted); font: inherit; white-space: nowrap; }
+.production-feedback.error { color: var(--danger); }
+.production-feedback.success { color: var(--success); }
+.production-command-palette { display: grid; gap: 8px; }
+.production-command-palette > input { width: 100%; padding: 8px 10px; }
+.production-command-list { display: grid; gap: 2px; overflow: auto; max-height: 50vh; }
+.production-command-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; background: var(--paper); border: 1px solid transparent; border-radius: 5px; text-align: left; }
+.production-command-list button.active, .production-command-list button:focus-visible { border-color: var(--accent); background: var(--accent-pale); }
+@media (max-width: 720px) {
+  .production-header-controls .director-selectors { flex-basis: 100%; order: 1; }
+  .production-header-controls { flex-basis: 100%; }
+  .production-topbar .view-switcher button { padding: 0 5px; }
+  .production-shortcuts { display: none; }
+}

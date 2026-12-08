@@ -13,6 +13,7 @@ import {
   normalizeDrama3TopP,
   normalizeDrama3VoicePath,
   normalizeDrama3VoiceFields,
+  normalizeEngine,
 } from "./drama3.js";
 
 export const VOICE_COLORS = ["#c9651b", "#35766d", "#7960a8", "#a94848", "#476b9b", "#7c7138"];
@@ -181,7 +182,7 @@ export function voiceProfileToVoice(profile, existing = {}, index = 0) {
     Object.prototype.hasOwnProperty.call(profile, key) ? profile[key] : fallback
   );
   const sourceType = normalizeVoiceSourceType(profileField("source_type", existing.sourceType));
-  const incomingEngine = profileField("engine", existing.engine);
+  const incomingEngine = profileField("engine", "");
   const dramaFields = normalizeDrama3VoiceFields({
     ...existing,
     dramaModel: profileField("drama_model", existing.dramaModel),
@@ -197,7 +198,12 @@ export function voiceProfileToVoice(profile, existing = {}, index = 0) {
     dramaTopP: profileField("top_p", profileField("drama_top_p", existing.dramaTopP)),
     dramaSeed: profileField("seed", profileField("drama_seed", existing.dramaSeed)),
   });
-  const engine = incomingEngine || (dramaFields.dramaVoice !== "none" || dramaFields.dramaReferences.length ? DRAMA3_ENGINE : DEFAULT_DRAMA3_VOICE.engine);
+  // Legacy server profiles use source_type alone to select the engine. Plain
+  // Irodori reference WAVs also populate the normalized Drama3 draft fields.
+  const legacyEngine = profile.source_type === "drama3" ? DRAMA3_ENGINE : DEFAULT_DRAMA3_VOICE.engine;
+  const engine = incomingEngine
+    ? normalizeEngine(incomingEngine)
+    : profile.source_type == null ? normalizeEngine(existing.engine) : legacyEngine;
   const displayOrder = profileField("display_order", existing.apiOrder);
   const styleName = boundedText(
     profileField("style_name", existing.apiStyleName),

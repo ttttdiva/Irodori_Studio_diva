@@ -20,7 +20,10 @@ export const SEARCH_HINTS = [
 ];
 let dictionaryPromise;
 export function loadIrodoriTags() {
-  if (!dictionaryPromise) dictionaryPromise = import("../../studio_backend/irodori_tags.json").then(m => m.default || m);
+  if (!dictionaryPromise) dictionaryPromise = Promise.all([
+    import("../../studio_backend/irodori_tags.json"),
+    import("../../studio_backend/irodori_tags_ja.json"),
+  ]).then(([english,japanese]) => (english.default || english).map(([tag,tier])=>[tag,tier,(japanese.default || japanese)[tag] || ""]));
   return dictionaryPromise;
 }
 const compare = (a, b) => a[1] - b[1] || a[0].length - b[0].length || a[0].localeCompare(b[0], "en");
@@ -33,7 +36,8 @@ export function englishQueries(input) {
 export function searchTags(rows, query, {tier = 0, limit = 100, offset = 0} = {}) {
   const queries = englishQueries(query);
   const hasQuery = Boolean(String(query || "").trim());
-  const pool = rows.filter(([tag, n]) => (!tier || n === Number(tier)) && (!hasQuery || queries.some(q => tag.includes(q))));
+  const normalized=String(query || "").trim().toLowerCase();
+  const pool = rows.filter(([tag, n, ja]) => (!tier || n === Number(tier)) && (!hasQuery || queries.some(q => tag.includes(q)) || (ja && ja.toLowerCase().includes(normalized))));
   if (hasQuery) pool.sort((a,b) => Number(!queries.some(q=>a[0].startsWith(q))) - Number(!queries.some(q=>b[0].startsWith(q))) || compare(a,b));
   else pool.sort(compare);
   return {total: pool.length, items:pool.slice(offset,offset+limit)};
@@ -55,11 +59,11 @@ export function findContext(text, caret) {
 export function suggestions(rows, ctx, limit=12) {
   if (!ctx) return [];
   if (ctx.kind!=="free") return SCOPED_TAGS.filter(([name])=>name.startsWith(ctx.query)).map(([name,meaning])=>({tag:name,meaning,tier:0}));
-  if (!ctx.query) {const tiers=new Map(rows); return STARTERS.map(tag=>({tag,tier:tiers.get(tag)||0}));}
+  if (!ctx.query) {const lookup=new Map(rows.map(([tag,tier,meaning])=>[tag,{tier,meaning}])); return STARTERS.map(tag=>({tag,...lookup.get(tag)}));}
   const queries=englishQueries(ctx.query);
   const prefix=rows.filter(([t])=>queries.some(q=>t.startsWith(q))).sort(compare);
-  const inside=prefix.length>=limit?[]:rows.filter(([t])=>!queries.some(q=>t.startsWith(q))&&queries.some(q=>t.includes(" "+q))).sort(compare);
-  return prefix.concat(inside).slice(0,limit).map(([tag,tier])=>({tag,tier}));
+  const inside=prefix.length>=limit?[]:rows.filter(([t,,ja])=>!queries.some(q=>t.startsWith(q))&&(queries.some(q=>t.includes(" "+q))||(ja&&ja.toLowerCase().includes(ctx.query)))).sort(compare);
+  return prefix.concat(inside).slice(0,limit).map(([tag,tier,meaning])=>({tag,tier,meaning}));
 }
 export function acceptTag(text, caret, ctx, tag) {
   let rest=text.slice(caret), inserted, position;

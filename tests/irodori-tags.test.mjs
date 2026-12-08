@@ -15,3 +15,14 @@ test("official frequencies, Japanese lookup and English completion",()=>{
  assert.equal(wrapTag("こんにちは",0,5,"soft").text,"<soft>こんにちは</soft>");
  assert.match(buildIrodoriTagGuide(rows,"優しく"),/gentle/);
 });
+test("Japanese translations cover the official dictionary and are searchable",()=>{
+ const translations=JSON.parse(readFileSync(new URL("../studio_backend/irodori_tags_ja.json",import.meta.url),"utf8"));
+ assert.equal(Object.keys(translations).length,rows.length);
+ assert.equal(new Set(rows.map(([tag])=>tag)).size,rows.length);
+ for(const [tag] of rows) assert.ok(typeof translations[tag]==="string" && translations[tag].trim(),tag);
+ const translated=rows.map(([tag,tier])=>[tag,tier,translations[tag]]);
+ const match=translated.find(([tag,,ja])=>tag==="gentle"&&ja.includes("優"));
+ assert.ok(match);
+ assert.ok(searchTags(translated,"優しい",{limit:100}).items.some(([tag])=>tag==="gentle"));
+ assert.ok(suggestions(translated,findContext("[優しい",4)).some(item=>item.tag==="gentle"));
+});

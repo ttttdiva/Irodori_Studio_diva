@@ -233,6 +233,7 @@ function Drama3VoiceEditor({ voice, references, pathPicker, onUpdate }) {
 export function VoiceWorkspace({
   voices = [],
   selectedVoiceId = null,
+  startCreating = false,
   trainedModels = [],
   voiceSaveState = null,
   serverVoiceProfiles = [],
@@ -287,7 +288,7 @@ export function VoiceWorkspace({
   const supportsMultipleReference = !selectedIsDrama3 && capabilityEnabled(capabilityFlags, "supports_multiple_reference_audio");
   const supportsLora = !selectedIsDrama3 && capabilityEnabled(capabilityFlags, "supports_lora");
   const pathPicker = onChoosePath || choosePathProp;
-  const [createType, setCreateType] = useState(null);
+  const [createType, setCreateType] = useState(startCreating ? "none" : null);
   const [createName, setCreateName] = useState("");
   const [createPaths, setCreatePaths] = useState([]);
   const [createDramaMode, setCreateDramaMode] = useState("voice");

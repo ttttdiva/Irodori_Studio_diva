@@ -1,4 +1,4 @@
-export type TagRow = [string, number];
+export type TagRow = [tag: string, frequencyTier: number, japanese?: string];
 export const SCOPED_TAGS: [string,string][];
 export const TIER_LABELS: Record<number,string>;
 export const STARTERS: string[];

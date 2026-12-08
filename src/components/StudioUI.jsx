@@ -166,11 +166,34 @@ export function ClickHelp({ label, children, className = "" }) {
 
 export function Modal({ title, eyebrow, onClose, children, wide = false, scrollable = false }) {
   const modalId = useId();
+  const dialog = useRef(null);
+  const [previousFocus] = useState(() => document.activeElement);
+  const focusable = () => [...(dialog.current?.querySelectorAll("button, a[href], input, select, textarea, summary, [tabindex]") || [])]
+    .filter((element) => !element.disabled && element.tabIndex >= 0 && element.getClientRects().length);
+
+  useEffect(() => {
+    if (!dialog.current?.contains(document.activeElement)) focusable()[0]?.focus();
+    return () => {
+      if (previousFocus?.isConnected && document.activeElement === document.body) previousFocus.focus();
+    };
+  }, [previousFocus]);
+
   useEffect(() => {
     const closeOnEscape = (event) => {
       const dialogs = document.querySelectorAll("[data-studio-modal]");
-      if (event.key === "Escape" && document.body.classList.contains("studio-sorting")) return;
-      if (event.key === "Escape" && dialogs[dialogs.length - 1]?.getAttribute("data-studio-modal") === modalId) onClose();
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || document.body.classList.contains("studio-sorting")) return;
+      if (dialogs[dialogs.length - 1] !== dialog.current) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if (event.key === "Tab") {
+        const controls = focusable();
+        const edge = event.shiftKey ? controls[0] : controls.at(-1);
+        if (document.activeElement === edge || !dialog.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+        }
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -179,6 +202,7 @@ export function Modal({ title, eyebrow, onClose, children, wide = false, scrolla
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
+        ref={dialog}
         className={`modal-card ${wide ? "wide" : ""} ${scrollable ? "scrollable" : ""}`}
         role="dialog"
         aria-modal="true"

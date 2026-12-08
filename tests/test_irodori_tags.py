@@ -14,6 +14,13 @@ def test_official_v5_dictionary():
 
 def test_tag_annotation_keeps_spoken_text_and_balances_scopes():
     assert validate_annotation("こんにちは。", "[gentle]<soft>こんにちは。</soft>") == []
+    assert validate_annotation("[注記]こんにちは。", "[gentle][注記]こんにちは。") == []
+    assert validate_annotation("<note>こんにちは。</note>", "[gentle]<note>こんにちは。</note>") == []
+    assert validate_annotation("<soft>こんにちは。", "[gentle]<soft>こんにちは。") == []
+    with pytest.raises(ValueError):
+        validate_annotation("<soft>こんにちは。", "[gentle]こんにちは。")
+    with pytest.raises(ValueError):
+        validate_annotation("[注記]こんにちは。", "[gentle]こんにちは。")
     with pytest.raises(ValueError):
         validate_annotation("こんにちは。", "[gentle]こんばんは。")
     with pytest.raises(ValueError):

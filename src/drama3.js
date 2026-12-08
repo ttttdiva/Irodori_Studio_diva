@@ -236,12 +236,16 @@ export function buildSynthesisPayload({
   }
 
   const params = line?.params || {};
+  const explicitCaption = line?.captionOverride || line?.captionPresetId;
+  const caption = String(line?.caption || "").trim()
+    || (!explicitCaption ? String(voice?.defaultCaption || "").trim() : "")
+    || null;
   return {
     ...common,
-    caption: String(line?.caption || "").trim() || String(voice?.defaultCaption || "").trim() || null,
+    caption,
     ...(irodoriVersion === 5 ? {
       voice_caption: !voice || voice.sourceType === "none" ? String(line?.voiceCaption || "").trim() || null : null,
-      style_caption: String(line?.caption || "").trim() || String(voice?.defaultCaption || "").trim() || null,
+      style_caption: caption,
       original_text: String(line?.originalText || "").trim() || null,
       continuation_wav: String(line?.continuationWav || "").trim() || null,
       seconds: line?.seconds ? Number(line.seconds) : null,

@@ -4,10 +4,8 @@ import {
   Broadcast,
   CaretDown,
   Check,
-  Clock,
-  Copy,
+  Command,
   Cpu,
-  DotsSixVertical,
   DownloadSimple,
   Export,
   FileText,
@@ -21,13 +19,11 @@ import {
   ListNumbers,
   MagicWand,
   MicrophoneStage,
-  Pause,
   PencilSimple,
   Play,
   PlugsConnected,
   Plus,
   Queue,
-  SlidersHorizontal,
   Smiley,
   SpeakerHigh,
   SpinnerGap,
@@ -44,6 +40,17 @@ import {
 import { api, audioUrl } from "./api.js";
 import { IrodoriTagTextarea } from "./irodori-tags/IrodoriTagTextarea.jsx";
 import { TagWorkspace } from "./irodori-tags/TagWorkspace.jsx";
+import { wrapTag } from "./irodori-tags/core.js";
+import { GenerationWorkspace, GenerationVoiceSidebar } from "./features/generation/GenerationWorkspace.jsx";
+import { ScriptLine } from "./features/generation/ScriptLine.jsx";
+import { LineInspector } from "./features/generation/LineInspector.jsx";
+import { applyCaptionPreset, unavailableCaptionPresetLibrary, useCaptionPresetLibraries } from "./features/generation/caption-presets.js";
+import { DirectorSelectors, DirectorSettings, useDirectorControls } from "./features/generation/DirectorControls.jsx";
+import { directorApi } from "./features/generation/director-api.js";
+import { CommandPalette } from "./features/generation/CommandPalette.jsx";
+import { productionCommandForKey } from "./features/generation/production-commands.js";
+import { remapTaggedReadings } from "./features/generation/tagged-readings.js";
+import "./features/generation/production-chrome.css";
 import {
   appliedReadingFromAnnotation,
   normalizeDetectedAnnotations,
@@ -107,7 +114,6 @@ import {
   voiceFingerprint,
   voiceProfileToVoice,
   voicePersistenceError,
-  voiceStatus,
   voiceToProfilePayload,
   VOICE_COLORS,
 } from "./voice-library.js";
@@ -304,68 +310,6 @@ function CaptionPresetButtons({ value, onChange, disabled = false }) {
   );
 }
 
-function LabeledSlider({ label, value, min, max, step, suffix = "", onChange, disabled = false }) {
-  return (
-    <label className={`parameter-control ${disabled ? "disabled" : ""}`}>
-      <span className="parameter-heading"><span>{label}</span><strong>{value}{suffix}</strong></span>
-      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />
-    </label>
-  );
-}
-
-function StatusBadge({ line }) {
-  if (line.status === "queued") return <span className="status-badge queued"><Queue size={14} />待機中</span>;
-  if (line.status === "running") return <span className="status-badge running"><SpinnerGap className="spin" size={14} />生成中</span>;
-  if (line.status === "cancelled") return <span className="status-badge cancelled"><Stop size={14} />停止</span>;
-  if (line.status === "failed") return <span className="status-badge failed"><WarningCircle size={14} />失敗</span>;
-  if (line.audioFile && line.stale) return <span className="status-badge stale"><ArrowsClockwise size={14} />要再生成</span>;
-  if (line.audioFile) return <span className="status-badge ready"><Check size={14} />生成済み</span>;
-  return <span className="status-badge idle">未生成</span>;
-}
-
-function voiceSourceLabel(voice) {
-  if (isDrama3Voice(voice)) {
-    const dramaVoice = String(voice?.dramaVoice || "none").trim();
-    const references = Array.isArray(voice?.dramaReferences) ? voice.dramaReferences : [];
-    if (dramaVoice !== "none") return "Drama3 voice.gguf";
-    if (references.length) return `Drama3参照音声 ${references.length}件`;
-    return "Drama3（参照なし）";
-  }
-  const status = voiceStatus(voice);
-  if (status.sourceType === "speaker") return "Speaker Inversion";
-  if (status.sourceType === "reference") return `参照音声 ${status.referenceCount || 0}件`;
-  return "参照なし";
-}
-
-function GenerationVoiceCard({ voice, onConfigure }) {
-  const status = voiceStatus(voice);
-  const sourceLabel = voiceSourceLabel(voice);
-  const noReference = status.isUnset;
-  return (
-    <section className="generation-voice-card" aria-label="使用するボイス">
-      <div className="generation-voice-summary">
-        <VoiceThumbnail voice={voice} className="generation-voice-icon" size={48} />
-        <div className="generation-voice-copy">
-          <span className="generation-voice-label">使用するボイス</span>
-          <strong>{voice?.name || "ボイス未選択"}</strong>
-          <small>{sourceLabel}{status.hasLora ? " + LoRA" : ""}</small>
-        </div>
-      </div>
-      <div className="generation-voice-detail">
-        {noReference ? (
-          <span className="generation-voice-warning"><WarningCircle size={16} />参照なし：発話ごとに声質が不安定になることがあります</span>
-        ) : (
-          <span>{status.sourceType === "speaker" ? "学習済みSpeaker embedding" : `登録した参照音声（${status.referenceCount || 0}件）`}</span>
-        )}
-        {voice?.loraAdapter && <span className="generation-voice-lora">LoRA補正を追加</span>}
-      </div>
-      <button type="button" className="secondary-button generation-voice-action" onClick={onConfigure}>
-        <GearSix size={17} />ボイスを設定
-      </button>
-    </section>
-  );
-}
-
 function PlaybackVolumeControl({ value, onChange }) {
   return (
     <label className="playback-volume">
@@ -461,7 +405,10 @@ function App() {
   const [sequenceActive, setSequenceActive] = useState(false);
   const [toast, setToast] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [savedProject, setSavedProject] = useState(null);
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [directorJobs, setDirectorJobs] = useState({});
+  const [addVoiceOnOpen, setAddVoiceOnOpen] = useState(false);
   const [selectedVoiceId, setSelectedVoiceId] = useState(project.voices[0]?.id || null);
   const [importText, setImportText] = useState("");
   const [importPreview, setImportPreview] = useState(null);
@@ -491,7 +438,6 @@ function App() {
   const [voiceSaveState, setVoiceSaveState] = useState({ status: "loading", message: "ライブラリを読み込み中" });
   const [voiceDeleteBusy, setVoiceDeleteBusy] = useState(false);
   const [emojiPicker, setEmojiPicker] = useState(null);
-  const [tagTarget, setTagTarget] = useState(null);
   const [emojiExpanded, setEmojiExpanded] = useState(false);
   const [annotationTarget, setAnnotationTarget] = useState(null);
   const [annotationDetected, setAnnotationDetected] = useState([]);
@@ -509,7 +455,13 @@ function App() {
   const cancelPlaybackRef = useRef(null);
   const playbackPrimedRef = useRef(false);
   const sequenceTokenRef = useRef(0);
+  const sequenceLineRef = useRef(null);
+  const productionAudioRef = useRef(null);
   const generationPromisesRef = useRef(new Map());
+  const generationCancelsRef = useRef(new Map());
+  const directorRequestsRef = useRef(new Map());
+  const externalEditsRef = useRef(new Map());
+  const lineRevisionsRef = useRef(new Map());
   const liveQueueRef = useRef([]);
   const livePumpingRef = useRef(false);
   const liveGenerationTokenRef = useRef(0);
@@ -521,6 +473,8 @@ function App() {
   const voiceSaveInFlightRef = useRef(false);
   const voiceSaveQueuedRef = useRef(false);
   const savedVoiceFingerprintsRef = useRef(new Map());
+  const director = useDirectorControls();
+  const presetLibraries = useCaptionPresetLibraries(project.voices.map((voice) => voice.apiProfileId));
 
   const selectedLine = useMemo(
     () => project.lines.find((line) => line.id === selectedLineId) || project.lines[0] || null,
@@ -535,11 +489,10 @@ function App() {
     [project.voices, selectedLine?.voiceId, selectedVoice],
   );
   const selectedLineVoice = generationVoice;
-  const selectedLineIsDrama3 = isDrama3Voice(selectedLineVoice);
+  const defaultVoiceId = project.voices.some((voice) => voice.id === project.defaultVoiceId) ? project.defaultVoiceId : "";
   const productionLines = project.lines.filter((line) => line.text.trim());
   const staleOrMissing = productionLines.filter((line) => !line.audioFile || line.stale);
   const generatedCount = productionLines.length - staleOrMissing.length;
-  const projectSeconds = estimatedProjectSeconds(project.lines);
   const canGenerateVoice = (voice) => model.loaded || isDrama3Voice(voice);
   const canGenerateMissing = staleOrMissing.length > 0 && staleOrMissing.every((line) => (
     canGenerateVoice(project.voices.find((voice) => voice.id === line.voiceId) || project.voices[0])
@@ -937,6 +890,7 @@ function App() {
   const openVoiceLibrary = useCallback((voiceId = null) => {
     if (recorderRecording) return;
     if (voiceId) setSelectedVoiceId(voiceId);
+    setAddVoiceOnOpen(false);
     setActiveModal(null);
     setView("voices");
   }, [recorderRecording]);
@@ -1114,11 +1068,19 @@ function App() {
   }, [mutateProject, notify, openVoiceLibrary, selectedVoiceId]);
 
   const mutateLine = useCallback((lineId, patch, invalidate = true) => {
+    if (invalidate || "actingDirection" in patch) {
+      lineRevisionsRef.current.set(lineId, (lineRevisionsRef.current.get(lineId) || 0) + 1);
+    }
     mutateProject((current) => ({
       ...current,
       lines: updateLine(current.lines, lineId, patch, invalidate),
     }));
   }, [mutateProject]);
+
+  const focusLine = useCallback((lineId) => {
+    setSelectedLineId(lineId);
+    requestAnimationFrame(() => lineTextRefs.current.get(lineId)?.focus());
+  }, []);
 
   const releaseAudioFiles = useCallback(async (audioFiles) => {
     if (!audioFiles.length) return;
@@ -1274,6 +1236,8 @@ function App() {
   const generateLine = useCallback(async (lineId, paramsOverride = null) => {
     if (generationPromisesRef.current.has(lineId)) return generationPromisesRef.current.get(lineId);
     const session = projectSessionRef.current;
+    const cancellation = { requested: false };
+    generationCancelsRef.current.set(lineId, cancellation);
     const promise = (async () => {
       const currentProject = projectRef.current;
       const baseLine = currentProject.lines.find((item) => item.id === lineId);
@@ -1283,7 +1247,7 @@ function App() {
       const line = paramsOverride
         ? { ...baseLine, params: { ...baseLine.params, ...paramsOverride } }
         : baseLine;
-      const input = synthesisInputKey(baseLine, voice);
+      const input = synthesisInputKey(baseLine, voice, model.irodori_version);
       const stillInProject = () => projectSessionRef.current === session;
       const getLatestLine = () => stillInProject()
         && projectRef.current.lines.find((item) => item.id === lineId);
@@ -1292,7 +1256,7 @@ function App() {
         const invalid = voice && voicePersistenceError(voice);
         if (invalid) throw new Error(invalid);
         const result = await submitSynthesis(buildPayload(line, voice), {
-          shouldCancel: () => !getLatestLine(),
+          shouldCancel: () => cancellation.requested || !getLatestLine(),
           onProgress: (job) => {
             const latest = getLatestLine();
             if (!latest) return;
@@ -1309,10 +1273,10 @@ function App() {
         const latestLine = getLatestLine();
         const sameInput = latestLine
           && baseLine.voiceId === latestLine.voiceId
-          && input === synthesisInputKey(latestLine, voiceForLine(latestProject, latestLine));
-        if (!sameInput) {
+          && input === synthesisInputKey(latestLine, voiceForLine(latestProject, latestLine), model.irodori_version);
+        if (cancellation.requested || !sameInput) {
           void releaseAudioFiles([result.audio_file]);
-          throw new DOMException(latestLine
+          throw new DOMException(cancellation.requested ? "生成をキャンセルしました" : latestLine
             ? "生成中に入力またはボイス設定が変更されました。もう一度生成してください"
             : "生成対象の行を閉じました", "AbortError");
         }
@@ -1348,8 +1312,9 @@ function App() {
       return await promise;
     } finally {
       if (generationPromisesRef.current.get(lineId) === promise) generationPromisesRef.current.delete(lineId);
+      if (generationCancelsRef.current.get(lineId) === cancellation) generationCancelsRef.current.delete(lineId);
     }
-  }, [buildPayload, mutateLine, mutateProject, releaseAudioFiles, submitSynthesis]);
+  }, [buildPayload, model.irodori_version, mutateLine, mutateProject, releaseAudioFiles, submitSynthesis]);
 
   const generateLineCandidates = useCallback(async (lineId) => {
     const currentProject = projectRef.current;
@@ -1386,6 +1351,7 @@ function App() {
 
   const stopPlayback = useCallback(() => {
     sequenceTokenRef.current += 1;
+    sequenceLineRef.current = null;
     setSequenceActive(false);
     cancelPlaybackRef.current?.();
     const audio = audioRef.current;
@@ -1416,11 +1382,29 @@ function App() {
   }, []);
 
   const changeLineVoice = useCallback((lineId, voiceId) => {
+    const current = projectRef.current;
+    const line = current.lines.find((item) => item.id === lineId);
+    const voice = current.voices.find((item) => item.id === voiceId);
+    if (!line || !voice || line.voiceId === voiceId) return;
+    const library = presetLibraries[voice.apiProfileId];
+    if (library?.loading) { notify("ボイスのプリセットを読み込んでいます"); return; }
+    const preset = library?.presets.find((item) => item.id === library.defaultPresetId);
+    const patch = preset ? applyCaptionPreset(preset) : { captionOverride: false, captionPresetId: null, captionPresetBaseline: null };
+    for (const key of ["caption", "voiceCaption"]) {
+      const baseline = line.captionPresetBaseline;
+      const modified = baseline && key in baseline
+        ? (line[key] ?? "") !== baseline[key]
+        : Boolean(line[key] || (key === "caption" && line.captionOverride));
+      if (modified) {
+        patch[key] = line[key];
+        if (key === "caption") patch.captionOverride = true;
+      }
+      else if (!(key in patch)) patch[key] = "";
+    }
     if (speakingLineId === lineId) stopPlayback();
     setSelectedLineId(lineId);
-    setSelectedVoiceId(voiceId);
-    mutateLine(lineId, { voiceId });
-  }, [mutateLine, speakingLineId, stopPlayback]);
+    mutateLine(lineId, { ...patch, voiceId });
+  }, [mutateLine, notify, presetLibraries, speakingLineId, stopPlayback]);
 
   const chooseLineTake = useCallback((lineId, takeId) => {
     if (speakingLineId === lineId) stopPlayback();
@@ -1518,7 +1502,7 @@ function App() {
         if (sequenceTokenRef.current !== token) break;
         let line = projectRef.current.lines.find((item) => item.id === id);
         if (!line?.text.trim()) continue;
-        setSelectedLineId(id);
+        sequenceLineRef.current = id;
         if (!line.audioFile || line.stale) {
           const result = await generateLine(id);
           line = { ...line, audioFile: result.audio_file, stale: false };
@@ -1531,6 +1515,7 @@ function App() {
       if (sequenceTokenRef.current === token) notify(error.message, "error");
     } finally {
       if (sequenceTokenRef.current === token) {
+        sequenceLineRef.current = null;
         setSequenceActive(false);
         setSpeakingLineId(null);
       }
@@ -1557,16 +1542,37 @@ function App() {
     return true;
   }, [generateLine, notify]);
 
+  const newLineDefaults = useCallback((afterId) => {
+    const current = projectRef.current;
+    const previous = current.lines.find((line) => line.id === afterId);
+    const voice = current.voices.find((item) => item.id === (defaultVoiceId || previous?.voiceId)) || current.voices[0];
+    const library = presetLibraries[voice?.apiProfileId];
+    if (library?.loading) return null;
+    const preset = library?.presets.find((item) => item.id === library.defaultPresetId);
+    return { voiceId: voice?.id, ...(preset ? applyCaptionPreset(preset) : {}) };
+  }, [defaultVoiceId, presetLibraries]);
+
   const addLine = useCallback((afterId = null) => {
-    const newLine = createLine({ voiceId: selectedVoiceId || projectRef.current.voices[0]?.id });
+    const defaults = newLineDefaults(afterId);
+    if (!defaults) { notify("既定のプリセットを読み込んでいます"); return; }
+    const newLine = createLine(defaults);
     mutateProject((current) => {
       const index = afterId ? current.lines.findIndex((line) => line.id === afterId) + 1 : current.lines.length;
       const lines = [...current.lines];
       lines.splice(Math.max(0, index), 0, newLine);
       return { ...current, lines };
     });
-    setSelectedLineId(newLine.id);
-  }, [mutateProject, selectedVoiceId]);
+    focusLine(newLine.id);
+  }, [focusLine, mutateProject, newLineDefaults, notify]);
+
+  const duplicateDialogue = useCallback((lineId) => {
+    const current = projectRef.current;
+    const index = current.lines.findIndex((line) => line.id === lineId);
+    if (index < 0) return;
+    const lines = duplicateLine(current.lines, lineId);
+    mutateProject({ ...current, lines });
+    focusLine(lines[index + 1].id);
+  }, [focusLine, mutateProject]);
 
   const removeLine = useCallback((lineId) => {
     const currentProject = projectRef.current;
@@ -1583,11 +1589,14 @@ function App() {
     mutateProject((current) => {
       const index = current.lines.findIndex((line) => line.id === lineId);
       const lines = current.lines.filter((line) => line.id !== lineId);
-      if (selectedLineId === lineId) setSelectedLineId(lines[Math.max(0, index - 1)]?.id || null);
+      if (selectedLineId === lineId) focusLine(lines[Math.min(index, lines.length - 1)].id);
       return { ...current, lines };
     });
+    directorRequestsRef.current.get(lineId)?.abort();
+    externalEditsRef.current.delete(lineId);
+    lineRevisionsRef.current.delete(lineId);
     releaseAudioFiles(releasedAudio);
-  }, [mutateProject, releaseAudioFiles, selectedLineId, speakingLineId, stopPlayback]);
+  }, [focusLine, mutateProject, releaseAudioFiles, selectedLineId, speakingLineId, stopPlayback]);
 
   const handleLoadModel = useCallback(async () => {
     setModelLoading(true);
@@ -1856,8 +1865,15 @@ function App() {
     stopPlayback();
     projectSessionRef.current += 1;
     generationPromisesRef.current.clear();
+    generationCancelsRef.current.clear();
+    for (const request of directorRequestsRef.current.values()) request.abort();
+    directorRequestsRef.current.clear();
+    setDirectorJobs({});
+    externalEditsRef.current.clear();
+    lineRevisionsRef.current.clear();
     projectRef.current = loaded;
     setProject(loaded);
+    setSavedProject(loaded);
     setSelectedLineId(loaded.lines[0]?.id || null);
     setSelectedVoiceId(loaded.voices[0]?.id || null);
     setLiveVoiceId(loaded.voices[0]?.id || null);
@@ -1866,6 +1882,7 @@ function App() {
 
   const persistCurrentProject = useCallback(async () => {
     if (projectSaveRef.current) return projectSaveRef.current;
+    setProjectSaving(true);
     const session = projectSessionRef.current;
     const save = (async () => {
       let result;
@@ -1881,6 +1898,7 @@ function App() {
         });
         if (projectSessionRef.current !== session) break;
         updateActiveProjectName(result.name);
+        setSavedProject(snapshot);
       } while (projectRef.current !== snapshot);
       return result;
     })();
@@ -1889,6 +1907,7 @@ function App() {
       return await save;
     } finally {
       projectSaveRef.current = null;
+      setProjectSaving(false);
     }
   }, [updateActiveProjectName]);
 
@@ -2271,154 +2290,224 @@ function App() {
     }));
   }, [stopPlayback]);
 
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-      if (event.key === "Escape" && emojiPicker) {
-        event.preventDefault();
-        setEmojiPicker(null);
+  const applyExternalText = (line, text, readings = remapTaggedReadings(line.text, text, line.readings)) => {
+    if (readings.length < validateReadings(line.text, line.readings).length) {
+      notify("読み注釈に重なる演技タグを適用できません。読み注釈の範囲を避けてください", "error");
+      return false;
+    }
+    const edits = externalEditsRef.current.get(line.id) || { undo: [], redo: [] };
+    edits.undo.push({ before: line.text, after: text });
+    edits.redo = [];
+    externalEditsRef.current.set(line.id, edits);
+    mutateLine(line.id, { text, readings });
+    return true;
+  };
+
+  const stepExternalEdit = (line, direction) => {
+    const history = externalEditsRef.current.get(line.id);
+    const edit = history?.[direction].at(-1);
+    const from = direction === "undo" ? "after" : "before";
+    const to = direction === "undo" ? "before" : "after";
+    if (!edit || line.text !== edit[from]) return false;
+    const readings = remapTaggedReadings(line.text, edit[to], line.readings);
+    if (readings.length < validateReadings(line.text, line.readings).length) {
+      notify("読み注釈を保持できないため、演技タグの編集を取り消せません", "error");
+      return true;
+    }
+    history[direction].pop();
+    history[direction === "undo" ? "redo" : "undo"].push(edit);
+    mutateLine(line.id, { text: edit[to], readings });
+    const textarea = lineTextRefs.current.get(line.id);
+    textarea?.setSelectionRange(edit[to].length, edit[to].length);
+    return true;
+  };
+
+  const canTagLine = (line, voice = project.voices.find((item) => item.id === line?.voiceId)) => (
+    model.irodori_version === 5 && !isDrama3Voice(voice) && Boolean(line?.text.trim() && director.providerId && director.model)
+  );
+
+  const annotateLine = async (id) => {
+    const currentProject = projectRef.current;
+    const index = currentProject.lines.findIndex((line) => line.id === id);
+    const target = currentProject.lines[index];
+    const voice = currentProject.voices.find((item) => item.id === target?.voiceId);
+    if (directorRequestsRef.current.has(id)) return;
+    if (!canTagLine(target, voice)) {
+      notify("演技タグの付与には、Irodori v5 と LLM モデルを選択してください", "error");
+      return;
+    }
+    const preset = presetLibraries[voice?.apiProfileId]?.presets.find((item) => item.id === target.captionPresetId);
+    const request = new AbortController();
+    const revision = lineRevisionsRef.current.get(id);
+    const session = projectSessionRef.current;
+    directorRequestsRef.current.set(id, request);
+    setDirectorJobs((jobs) => ({ ...jobs, [id]: true }));
+    try {
+      const result = await directorApi.annotate({
+        provider_id: director.providerId,
+        model: director.model,
+        text: target.text,
+        direction: String(target.actingDirection || "").slice(0, 1000),
+        context: {
+          before: currentProject.lines[index - 1]?.text.slice(-800) || "",
+          after: currentProject.lines[index + 1]?.text.slice(0, 800) || "",
+          character: [voice?.name, voice?.defaultCaption].filter(Boolean).join("。").slice(0, 800),
+          preset: (preset?.name || "").slice(0, 200),
+          style_caption: (target.caption || voice?.defaultCaption || "").slice(0, 2000),
+        },
+      }, request.signal);
+      if (request.signal.aborted || projectSessionRef.current !== session) return;
+      const latest = projectRef.current.lines.find((line) => line.id === id);
+      if (!latest || lineRevisionsRef.current.get(id) !== revision || latest.text !== target.text) {
+        notify("台詞が変更されたため、AIの結果を適用しませんでした");
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        saveProject();
+      if (result.text !== target.text) {
+        if (applyExternalText(latest, result.text)) notify("演技タグを適用しました", "success");
+      } else notify("演技タグの変更はありません");
+    } catch (error) {
+      if (!request.signal.aborted && projectSessionRef.current === session) notify(error.message, "error");
+    } finally {
+      if (directorRequestsRef.current.get(id) === request) {
+        directorRequestsRef.current.delete(id);
+        setDirectorJobs((jobs) => Object.fromEntries(Object.entries(jobs).filter(([lineId]) => lineId !== id)));
       }
-      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && selectedLine) {
-        event.preventDefault();
-        if (event.shiftKey) playFrom(selectedLine.id);
-        else generateLine(selectedLine.id).catch((error) => notify(error.message, "error"));
+    }
+  };
+
+  const insertCatalogTag = (tag) => {
+    const line = projectRef.current.lines.find((item) => item.id === selectedLine?.id);
+    if (!line) return;
+    const selection = textSelectionRef.current.get('line:' + line.id);
+    const end = Math.min(selection?.end ?? line.text.length, line.text.length);
+    const start = Math.min(selection?.start ?? end, end);
+    const scope = tag.match(/^<([a-z]+)><\/\1>$/);
+    const inserted = scope ? wrapTag(line.text, start, end, scope[1]) : insertAtSelection(line.text, tag, start, start);
+    if (!applyExternalText(line, inserted.text)) return;
+    setView("script");
+    focusLine(line.id);
+    requestAnimationFrame(() => lineTextRefs.current.get(line.id)?.setSelectionRange(inserted.caret, inserted.caret));
+  };
+
+  const moveDialogue = (line, step, append = false) => {
+    const lines = projectRef.current.lines;
+    const next = lines[lines.findIndex((item) => item.id === line?.id) + step];
+    if (next) focusLine(next.id);
+    else if (append) addLine(line?.id);
+  };
+
+  const reorderDialogue = (line, step) => {
+    const lines = [...projectRef.current.lines];
+    const index = lines.findIndex((item) => item.id === line?.id);
+    if (index < 0 || index + step < 0 || index + step >= lines.length) return;
+    lines.splice(index, 1);
+    lines.splice(index + step, 0, line);
+    mutateProject((current) => ({ ...current, lines }));
+    focusLine(line.id);
+  };
+
+  const closeProductionAudio = () => { if (productionAudioRef.current) productionAudioRef.current.open = false; };
+  const executeProductionCommand = (id, line = selectedLine) => {
+    if (id === "save") { void saveProject(); return true; }
+    if (id === "palette") { setActiveModal("commands"); return true; }
+    if (id === "cancel") {
+      if (emojiPicker) { setEmojiPicker(null); return true; }
+      if (productionAudioRef.current?.open) { closeProductionAudio(); return true; }
+      const cancel = generationCancelsRef.current.get(sequenceLineRef.current || line?.id);
+      if (cancel) cancel.requested = true;
+      directorRequestsRef.current.get(line?.id)?.abort();
+      stopPlayback();
+      return true;
+    }
+    if (!line) return false;
+    if (id === "undo" || id === "redo") return stepExternalEdit(line, id);
+    if (id === "advance" || id === "next" || id === "previous") moveDialogue(line, id === "previous" ? -1 : 1, id === "advance");
+    else if (id === "duplicate") duplicateDialogue(line.id);
+    else if (id === "annotate") void annotateLine(line.id);
+    else if (id === "play" && line.text.trim()) void playLine(line.id);
+    else if (id === "sequence") void playFrom(line.id);
+    return true;
+  };
+
+  useEffect(() => {
+    const keydown = (event) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || activeModal || projectRenameTarget || projectDeleteTarget
+        || document.querySelector("[aria-modal='true']") || document.body.classList.contains("studio-sorting")) return;
+      if (view !== "script") {
+        if (event.key === "Escape" && (emojiPicker || view === "live")) {
+          if (emojiPicker) setEmojiPicker(null);
+          else stopLive();
+        }
+        return;
       }
-      if (!editing && event.key === "Escape") stopPlayback();
+      const entry = event.target.closest?.("[data-dialogue-id]");
+      const inDialogue = Boolean(entry && event.target.matches("textarea"));
+      const line = projectRef.current.lines.find((item) => item.id === entry?.dataset.dialogueId) || selectedLine;
+      const command = productionCommandForKey(event, inDialogue);
+      if (command && executeProductionCommand(command, line)) event.preventDefault();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [emojiPicker, generateLine, notify, playFrom, saveProject, selectedLine, stopPlayback]);
-
-  const updateSelectedParams = (patch) => {
-    if (!selectedLine) return;
-    mutateLine(selectedLine.id, { params: { ...selectedLine.params, ...patch } });
-  };
-
-  const setQuality = (quality) => {
-    const preset = QUALITY_PRESETS[quality];
-    updateSelectedParams({ quality, numSteps: preset.numSteps });
-  };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
 
   const speakingLine = project.lines.find((line) => line.id === speakingLineId) || liveItems.find((line) => line.id === speakingLineId);
+  const importDefaults = newLineDefaults(selectedLine?.id);
+  const command = (id, label, keys, run, disabled = false) => ({ id, label, keys, run, disabled });
+  const isFirstLine = selectedLine === project.lines[0];
+  const isLastLine = selectedLine === project.lines.at(-1);
+  const commands = [
+    command("advance", "次の台詞へ移動・追加", "Enter", () => selectedLine ? moveDialogue(selectedLine, 1, true) : addLine()),
+    command("previous", "前の台詞へ移動", "Alt+↑", () => moveDialogue(selectedLine, -1), !selectedLine || isFirstLine),
+    command("next", "次の台詞へ移動", "Alt+↓", () => moveDialogue(selectedLine, 1), !selectedLine || isLastLine),
+    command("play", "台詞を生成して再生", "Ctrl+Enter", () => playLine(selectedLine.id), !selectedLine?.text.trim()),
+    command("annotate", "AIで演技タグを付与", "Alt+Enter", () => annotateLine(selectedLine.id), !canTagLine(selectedLine)),
+    command("sequence", "ここから連続再生", "Ctrl+Shift+Enter", () => playFrom(selectedLine.id), !selectedLine),
+    command("duplicate", "台詞を複製", "Ctrl+D", () => duplicateDialogue(selectedLine.id), !selectedLine),
+    command("save", "プロジェクトを保存", "Ctrl+S", saveProject, projectBusy),
+    command("export", "制作ファイルを書き出す", "", () => setActiveModal("export")),
+    command("projects", "プロジェクトを開く・管理", "", openProjectsModal),
+    command("rename", "プロジェクト名を変更", "", () => openProjectRename()),
+    command("add", "台詞を追加", "", () => addLine(selectedLine?.id)),
+    command("import", "文章・文書をまとめて追加", "", () => setActiveModal("import")),
+    command("up", "台詞を上に並べ替え", "", () => reorderDialogue(selectedLine, -1), !selectedLine || isFirstLine),
+    command("down", "台詞を下に並べ替え", "", () => reorderDialogue(selectedLine, 1), !selectedLine || isLastLine),
+    command("reading", "読み注釈を編集", "", () => openAnnotationEditor(selectedLine), !selectedLine?.text.trim()),
+    command("remove", "台詞を削除", "", () => removeLine(selectedLine.id), !selectedLine || project.lines.length <= 1),
+    command("missing", "未生成・変更済みの台詞を生成", "", generateAllMissing, !canGenerateMissing || queueCount > 0),
+    command("settings", "設定と診断", "", openSettingsModal),
+  ];
 
   const renderScriptLine = (line, index, sortable = {}) => {
     const voice = project.voices.find((item) => item.id === line.voiceId) || project.voices[0];
-    const generating = ["queued", "running"].includes(line.status);
-    const canGenerate = line.text.trim() && canGenerateVoice(voice);
-    const canPlay = line.audioFile && !line.stale;
-    const selected = selectedLineId === line.id;
-    const speaking = speakingLineId === line.id;
-    const overlay = Boolean(sortable.overlay);
+    const library = presetLibraries[voice?.apiProfileId];
     return (
-      <article
-        {...(sortable.containerProps || {})}
-        className={`script-line ${selected ? "selected" : ""} ${speaking ? "speaking" : ""} ${sortable.isDragging ? "sortable-source-hidden" : ""} ${sortable.isSorting ? "sorting" : ""} ${overlay ? "sortable-overlay-item" : ""}`}
-        aria-hidden={overlay || undefined}
-        onClick={overlay ? undefined : () => { setSelectedLineId(line.id); setSelectedVoiceId(voice.id); }}
-      >
-        <button
-          {...(sortable.handleProps || {})}
-          className="drag-handle"
-          type="button"
-          aria-label={`${index + 1}行目を並び替え`}
-          title="ドラッグして並び替え"
-          tabIndex={overlay ? -1 : undefined}
-        ><DotsSixVertical size={20} /></button>
-        <span className="line-number">{speaking ? <SpeakerHigh size={21} weight="fill" /> : index + 1}</span>
-        <div className="line-content">
-          <div className="text-editor-shell">
-            <IrodoriTagTextarea
-              enabled={!overlay && model.irodori_version === 5 && !isDrama3Voice(voice)}
-              ref={overlay ? undefined : (node) => {
-                if (node) lineTextRefs.current.set(line.id, node);
-                else lineTextRefs.current.delete(line.id);
-              }}
-              value={line.text}
-              rows={Math.max(1, Math.min(3, Math.ceil((line.text.length || 1) / 42)))}
-              placeholder="読み上げる文章を入力"
-              readOnly={overlay}
-              tabIndex={overlay ? -1 : undefined}
-              onValueChange={(text) => mutateLine(line.id, { text })}
-              onSelect={(event) => rememberTextSelection(`line:${line.id}`, event.currentTarget)}
-              onKeyUp={(event) => rememberTextSelection(`line:${line.id}`, event.currentTarget)}
-              onClick={(event) => {
-                event.stopPropagation();
-                rememberTextSelection(`line:${line.id}`, event.currentTarget);
-              }}
-            />
-            {!(model.irodori_version === 5 && !isDrama3Voice(voice)) && <button
-              type="button"
-              className="emoji-trigger"
-              title="演技記号を挿入"
-              aria-label="演技記号を挿入"
-              aria-haspopup="dialog"
-              tabIndex={overlay ? -1 : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={(event) => openEmojiPicker(event, { kind: "line", id: line.id })}
-            ><Smiley size={21} /></button>}
-          </div>
-          <div className="line-meta">
-            <label
-              className="voice-chip voice-chip-select"
-              title="この行のボイスを変更"
-              onClick={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <i style={{ backgroundColor: voice.color }} />
-              <select
-                value={voice.id}
-                aria-label={`${index + 1}行目のボイス`}
-                disabled={line.status === "running"}
-                tabIndex={overlay ? -1 : undefined}
-                onChange={(event) => changeLineVoice(line.id, event.target.value)}
-              >
-                {project.voices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <CaretDown size={12} aria-hidden="true" />
-            </label>
-            <StatusBadge line={line} />
-            {(line.readings || []).length > 0 && <span className="reading-count">読み {line.readings.length}件</span>}
-            {(line.takes || []).length > 1 && <div className="take-selector" role="group" aria-label={`${index + 1}行目のテイク`}>
-              <span>テイク</span>
-              {(line.takes || []).map((take, takeIndex) => (
-                <button
-                  type="button"
-                  key={take.id}
-                  className={`${take.id === line.selectedTakeId ? "active" : ""} ${take.stale ? "stale" : ""}`}
-                  aria-label={`テイク${takeIndex + 1}${take.stale ? "、旧設定" : ""}`}
-                  aria-pressed={take.id === line.selectedTakeId}
-                  title={`テイク${takeIndex + 1} · ${formatDuration(take.duration)}${take.stale ? " · 変更前の設定" : ""}`}
-                  disabled={line.status === "running"}
-                  tabIndex={overlay ? -1 : undefined}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    chooseLineTake(line.id, take.id);
-                  }}
-                >{takeIndex + 1}</button>
-              ))}
-            </div>}
-            {line.duration && <span>{formatDuration(line.duration)}</span>}
-            {line.generationSeconds && <span>生成 {line.generationSeconds.toFixed(2)}秒</span>}
-            {line.error && <span className="line-error">{line.error}</span>}
-          </div>
-        </div>
-        <div className="line-actions">
-          <IconButton label="複製" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); mutateProject((current) => ({ ...current, lines: duplicateLine(current.lines, line.id) })); }}><Copy size={18} /></IconButton>
-          <IconButton label="読み注釈を編集" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); openAnnotationEditor(line); }} disabled={overlay || line.status === "running"}><ListNumbers size={18} /></IconButton>
-          <IconButton label="最大4件の候補テイクを生成" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); generateLineCandidates(line.id); }} disabled={overlay || !canGenerate || generating || (line.takes || []).length >= 4}><Queue size={18} /></IconButton>
-          <IconButton label="現在の設定で新しいテイクを作る" tabIndex={overlay ? -1 : undefined} onClick={(event) => { event.stopPropagation(); regenerateLine(line.id); }} disabled={overlay || !canGenerate || generating}><ArrowsClockwise size={18} /></IconButton>
-          <IconButton label={canPlay ? "再生" : "生成して再生"} tabIndex={overlay ? -1 : undefined} tone="play" onClick={(event) => { event.stopPropagation(); playLine(line.id); }} disabled={overlay || (!canGenerate && !canPlay) || generating}>
-            {line.status === "running" ? <SpinnerGap className="spin" size={19} /> : <Play size={19} weight="fill" />}
-          </IconButton>
-          <a className={`icon-button quiet ${line.audioFile ? "" : "disabled"}`} tabIndex={overlay ? -1 : undefined} title="WAVを保存" aria-label="WAVを保存" href={line.audioFile ? audioUrl(line.audioFile) : undefined} download><DownloadSimple size={19} /></a>
-          <IconButton label="削除" tabIndex={overlay ? -1 : undefined} tone="danger" onClick={(event) => { event.stopPropagation(); removeLine(line.id); }} disabled={project.lines.length === 1}><Trash size={18} /></IconButton>
-        </div>
-      </article>
+      <ScriptLine
+        line={line} index={index} sortable={sortable} voice={voice} voices={project.voices}
+        presets={library?.presets || []}
+        selected={selectedLine?.id === line.id} speaking={speakingLineId === line.id}
+        canGenerate={Boolean(line.text.trim() && canGenerateVoice(voice))}
+        aiBusy={Boolean(directorJobs[line.id])}
+        isV5={model.irodori_version === 5 && !isDrama3Voice(voice)}
+        textareaRef={sortable.overlay ? undefined : (node) => {
+          if (node) {
+            node.dataset.dialogueId = line.id;
+            lineTextRefs.current.set(line.id, node);
+          } else lineTextRefs.current.delete(line.id);
+        }}
+        onSelect={() => setSelectedLineId(line.id)}
+        onTextChange={(text) => mutateLine(line.id, { text })}
+        onTextSelection={(element) => rememberTextSelection('line:' + line.id, element)}
+        onChangeVoice={(voiceId) => changeLineVoice(line.id, voiceId)}
+        onApplyPreset={(preset) => mutateLine(line.id, preset ? applyCaptionPreset(preset) : { captionOverride: true, captionPresetId: null, captionPresetBaseline: null }, Boolean(preset))}
+        onDuplicate={() => duplicateDialogue(line.id)}
+        onAnnotateReading={() => openAnnotationEditor(line)}
+        onCandidates={() => generateLineCandidates(line.id)}
+        onRegenerate={() => regenerateLine(line.id)}
+        onPlay={() => playLine(line.id)}
+        onChooseTake={(takeId) => chooseLineTake(line.id, takeId)}
+        onRemove={project.lines.length > 1 ? () => removeLine(line.id) : undefined}
+        onEmoji={(event) => openEmojiPicker(event, { kind: "line", id: line.id })}
+      />
     );
   };
 
@@ -2432,20 +2521,52 @@ function App() {
   const modelSelectValue = selectedCatalogEntry?.id || (hasCustomModelSelection ? "__custom__" : "");
 
   return (
-    <div className="app-shell">
+    <div className={view === "script" ? "app-shell production-shell" : "app-shell"}>
       <audio ref={audioRef} preload="auto" />
-      <header className="topbar">
+      <header className={view === "script" ? "topbar production-topbar" : "topbar"}>
         <div className="brand-block">
           <span className="brand-mark"><Waveform size={25} weight="bold" /></span>
           <div><strong>Irodori Studio</strong><small>LOCAL PRODUCTION CONSOLE</small></div>
         </div>
         <nav className="view-switcher" aria-label="主要ビュー">
           <button className={view === "script" ? "active" : ""} onClick={() => setView("script")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><FileText size={18} />生成</button>
-          <button className={view === "tags" ? "active" : ""} onClick={() => {setTagTarget(null);setView("tags");}} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><ListNumbers size={18} />演技タグ</button>
-          <button className={view === "voices" ? "active" : ""} onClick={() => setView("voices")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><UserSound size={18} />ボイス</button>
+          <button className={view === "tags" ? "active" : ""} onClick={() => setView("tags")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><ListNumbers size={18} />演技タグ</button>
+          <button className={view === "voices" ? "active" : ""} onClick={() => openVoiceLibrary()} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><UserSound size={18} />ボイス</button>
           <button className={view === "training" ? "active" : ""} onClick={() => { setTrainingMode("overview"); setView("training"); }} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><GraduationCap size={18} />学習</button>
+          {view === "script" && <button aria-label="ライブ読み上げ" title="ライブ読み上げ" onClick={() => setView("live")}><Broadcast size={17} /></button>}
         </nav>
-        <div className="top-actions">
+        {view === "script" ? (
+          <div className="production-header-controls">
+            <button type="button" className="production-project" onClick={openProjectsModal} title="プロジェクト管理" aria-label={'プロジェクト管理 · ' + project.title}>
+              <FolderOpen size={17} /><strong>{project.title}</strong><CaretDown size={12} />
+            </button>
+            <button className="production-model" onClick={() => setActiveModal("model")} aria-label="ベースモデルを設定" title={model.loaded ? model.name : "ベースモデル未ロード"}>
+              <span className={'production-model-dot' + (model.loaded ? ' loaded' : '')} />
+              <span>{model.loaded ? model.name : "TTSモデル"}</span><CaretDown size={12} />
+            </button>
+            <DirectorSelectors director={director} />
+            <div className="production-header-actions">
+              <IconButton label="プロジェクトを保存" onClick={saveProject} disabled={projectBusy || projectSaving}><FloppyDisk size={17} /></IconButton>
+              <IconButton label="制作ファイルを書き出す" onClick={() => setActiveModal("export")}><Export size={17} /></IconButton>
+              <IconButton
+                label={sequenceActive || speakingLineId ? "再生停止" : "ここから連続再生"}
+                onClick={sequenceActive || speakingLineId ? stopPlayback : () => playFrom(selectedLine?.id)}
+                disabled={!selectedLine}
+              >
+                {sequenceActive || speakingLineId ? <Stop size={17} weight="fill" /> : <Play size={17} weight="fill" />}
+              </IconButton>
+              <details ref={productionAudioRef} className="production-audio">
+                <summary className="icon-button" aria-label="再生音量と出力先" title="再生音量と出力先"><SpeakerHigh size={17} /></summary>
+                <div className="production-audio-panel">
+                  <PlaybackAudioControls devices={audioOutputs} outputDeviceId={audioOutputPreference.deviceId}
+                    outputStatus={audioOutputStatus} onOutputChange={chooseAudioOutput} volume={playbackVolume} onVolumeChange={updatePlaybackVolume} />
+                </div>
+              </details>
+              <IconButton label="コマンドパレット" onClick={() => setActiveModal("commands")}><Command size={17} /></IconButton>
+              <IconButton label="設定と診断" onClick={openSettingsModal}><GearSix size={17} /></IconButton>
+            </div>
+          </div>
+        ) : <div className="top-actions">
           <button className={`secondary-view-button ${view === "live" ? "active" : ""}`} onClick={() => setView("live")} disabled={recorderRecording || (view === "training" && trainingMode === "recorder")}><Broadcast size={17} />ライブ読み上げ</button>
           {view === "training" ? <span className="recorder-local-pill"><GraduationCap size={18} /><span><small>TRAINING WORKSPACE</small><strong>学習済みモデルを管理</strong></span></span> : <>
             <button className={`model-pill ${model.loaded ? "loaded" : ""}`} onClick={() => setActiveModal("model")} aria-label="ベースモデルを設定" disabled={recorderRecording}>
@@ -2455,87 +2576,70 @@ function App() {
             </button>
             <span className="queue-indicator"><Queue size={18} /><strong>{queueCount}</strong></span>
           </>}
-          {(view === "script" || view === "live") && <>
+          {view === "live" && <>
             <IconButton label="プロジェクト管理" onClick={openProjectsModal} disabled={recorderRecording}><FolderOpen size={20} /></IconButton>
             <IconButton label="プロジェクトを保存" onClick={saveProject} disabled={recorderRecording || projectBusy}><FloppyDisk size={20} /></IconButton>
           </>}
           <IconButton className="global-voice-button" label="ボイスライブラリ" onClick={() => openVoiceLibrary()} disabled={recorderRecording}><UserSound size={21} /></IconButton>
           <IconButton label="設定と診断" onClick={openSettingsModal} disabled={recorderRecording}><GearSix size={20} /></IconButton>
-        </div>
+        </div>}
       </header>
 
       {view === "script" ? (
-        <main className="workspace">
-          <aside className="script-sidebar">
-            <div className="project-heading">
-              <label>PROJECT</label>
-              <div className="project-title-row">
-                <strong>{project.title}</strong>
-                <IconButton label="プロジェクト名を変更" onClick={() => openProjectRename()}><PencilSimple size={17} /></IconButton>
-              </div>
-              <div className="project-metrics">
-                <span><ListNumbers size={17} />{project.lines.length}行</span>
-                <span><Clock size={17} />{formatDuration(projectSeconds)}</span>
-                <span><Check size={17} />{generatedCount}/{project.lines.length}</span>
-              </div>
-            </div>
-            <div className="sidebar-actions">
-              <button onClick={() => setActiveModal("import")}><UploadSimple size={18} />文章をまとめて追加</button>
-            </div>
-            <div className="sidebar-voice">
-              <span>既定のボイス</span>
-              <VoiceSelect voices={project.voices} value={selectedVoiceId} onChange={setSelectedVoiceId} label="台本へ追加する既定のボイス" />
-            </div>
-          </aside>
-
-          <section className="script-stage">
-            <div className="stage-toolbar">
+        <GenerationWorkspace
+          left={<GenerationVoiceSidebar
+            voices={project.voices} selectedVoiceId={selectedLine?.voiceId}
+            onSelect={(voiceId) => {
+              if (selectedLine) changeLineVoice(selectedLine.id, voiceId);
+              else mutateProject((current) => ({ ...current, defaultVoiceId: voiceId }));
+            }}
+            onReorder={commitVoiceOrder}
+            onAdd={() => { openVoiceLibrary(selectedLine?.voiceId); setAddVoiceOnOpen(true); }}
+            onManage={() => openVoiceLibrary(selectedLine?.voiceId)}
+            renderDefault={(voice) => (
+              <button type="button" className="production-default-voice" aria-pressed={defaultVoiceId === voice.id}
+                aria-label={'新規台詞の既定ボイス · ' + voice.name} title="新規台詞の既定に設定。再度押すと直前の台詞のボイスを使用"
+                onClick={() => mutateProject((current) => ({ ...current, defaultVoiceId: voice.id === defaultVoiceId ? null : voice.id }))}>
+                {defaultVoiceId === voice.id ? <Check size={13} weight="bold" /> : <Plus size={12} />}
+              </button>
+            )}
+          />}
+          right={selectedLine && <LineInspector
+            line={selectedLine} voice={selectedLineVoice} model={model}
+            index={project.lines.indexOf(selectedLine)}
+            presetLibrary={presetLibraries[selectedLineVoice?.apiProfileId] || unavailableCaptionPresetLibrary}
+            onPatch={(patch) => mutateLine(selectedLine.id, patch, !("actingDirection" in patch))}
+            onAnnotateAI={() => annotateLine(selectedLine.id)}
+            canAnnotateAI={canTagLine(selectedLine)} aiBusy={Boolean(directorJobs[selectedLine.id])}
+          />}
+          status={<>
+            <span className="production-shortcuts"><kbd>Enter</kbd> 次へ <kbd>Shift+Enter</kbd> 改行 <kbd>Ctrl+Enter</kbd> 試聴 <kbd>Alt+Enter</kbd> AI <kbd>Ctrl+K</kbd> 操作</span>
+            <span>{speakingLineId ? "再生中" : sequenceActive ? "連続再生を準備" : queueCount ? '生成中 ' + queueCount + '件' : generatedCount + '/' + productionLines.length + '台詞 生成済み'}</span>
+            {Object.keys(directorJobs).length > 0 && <span>AIタグ処理中 {Object.keys(directorJobs).length}件</span>}
+            <span>{projectSaving ? "保存中" : project === savedProject ? "保存済み" : "未保存"}</span>
+            {connection === "offline" && <span role="alert">Studio API 未接続</span>}
+            {toast && <span className={'production-feedback ' + toast.tone} role={toast.tone === "error" ? "alert" : undefined}>{toast.message}</span>}
+          </>}
+        >
+          {({ toggleVoices, toggleSettings }) => <div className="production-editor">
+            <div className="production-editor-toolbar">
+              <div>{toggleVoices}<strong>台詞 <small>{project.lines.length}</small></strong></div>
               <div>
-                <span className="eyebrow">SCRIPT TIMELINE</span>
-                <h1>読み上げ台本</h1>
-              </div>
-              <div className="transport-controls">
-                <PlaybackAudioControls
-                  devices={audioOutputs}
-                  outputDeviceId={audioOutputPreference.deviceId}
-                  outputStatus={audioOutputStatus}
-                  onOutputChange={chooseAudioOutput}
-                  volume={playbackVolume}
-                  onVolumeChange={updatePlaybackVolume}
-                />
-                <button className="secondary-button" onClick={generateAllMissing} disabled={!canGenerateMissing || queueCount > 0}><MagicWand size={19} />未生成を作る</button>
-                {sequenceActive || speakingLineId ? (
-                  <button className="stop-button" onClick={stopPlayback}><Stop size={19} weight="fill" />停止</button>
-                ) : (
-                  <button className="play-from-button" onClick={() => selectedLine && playFrom(selectedLine.id)} disabled={!selectedLine}><Play size={19} weight="fill" />ここから連続再生</button>
-                )}
+                <IconButton label="文章・文書をまとめて追加" onClick={() => setActiveModal("import")}><UploadSimple size={16} /></IconButton>
+                <IconButton label="台詞を追加" onClick={() => addLine(selectedLine?.id)}><Plus size={17} /></IconButton>
+                {toggleSettings}
               </div>
             </div>
-
-            <div className="line-list">
-              <GenerationVoiceCard
-                voice={generationVoice}
-                onConfigure={() => openVoiceLibrary(generationVoice?.id || selectedVoiceId)}
-              />
-              <SortableList
-                items={project.lines}
-                label="読み上げ台本"
-                onReorder={(lines) => mutateProject((current) => ({ ...current, lines }))}
-                renderItem={renderScriptLine}
-                renderOverlay={(line, index) => renderScriptLine(line, index, { overlay: true })}
-              />
-              <button className="add-line-card" onClick={() => addLine(selectedLineId)}><Plus size={19} />選択行の下に追加</button>
-            </div>
-            <IconButton
-              className="script-export-fab"
-              label="制作ファイルを書き出す"
-              tone="primary"
-              onClick={() => setActiveModal("export")}
-            >
-              <Export size={23} />
-            </IconButton>
-          </section>
-        </main>
+            <SortableList
+              items={project.lines}
+              label="台詞"
+              onReorder={(lines) => mutateProject((current) => ({ ...current, lines }))}
+              renderItem={renderScriptLine}
+              renderOverlay={(line, index) => renderScriptLine(line, index, { overlay: true })}
+            />
+            {project.lines.length === 0 && <button type="button" className="production-first-line" onClick={() => addLine()}>台詞を入力する</button>}
+          </div>}
+        </GenerationWorkspace>
       ) : view === "live" ? (
         <main className="live-workspace">
           <section className="live-console">
@@ -2616,15 +2720,12 @@ function App() {
           </aside>
         </main>
       ) : view === "tags" ? (
-        <TagWorkspace key={tagTarget?.id || "catalog"} initialText={tagTarget?.text || ""} initialDirection={tagTarget?.caption || ""} notify={notify} onApply={tagTarget ? (text) => {
-          const line=projectRef.current.lines.find(item=>item.id===tagTarget.id);
-          if(!line || line.text!==tagTarget.text){notify("元の行が変更されたため適用できません","error");return;}
-          mutateLine(line.id,{text});setTagTarget(null);setView("script");notify("演技タグを適用しました","success");
-        } : undefined}/>
+        <TagWorkspace notify={notify} onInsertTag={selectedLine ? insertCatalogTag : undefined} />
       ) : view === "voices" ? (
         <VoiceWorkspace
           voices={project.voices}
           selectedVoiceId={selectedVoiceId}
+          startCreating={addVoiceOnOpen}
           trainedModels={trainedModels}
           voiceSaveState={voiceSaveState}
           serverVoiceProfiles={serverVoiceProfiles}
@@ -2660,43 +2761,8 @@ function App() {
         />
       )}
 
-      {view === "script" && selectedLine && (
-        <section className="inspector">
-          <div className="inspector-title">
-            <div><SlidersHorizontal size={19} /><span>選択中の行を調整</span><strong>{project.lines.findIndex((line) => line.id === selectedLine.id) + 1}行目</strong></div>
-            <div className="quality-presets">{Object.entries(QUALITY_PRESETS).map(([key, preset]) => <span className="quality-preset-option" key={key}><button className={selectedLine.params.quality === key ? "active" : ""} onClick={() => setQuality(key)} disabled={selectedLineIsDrama3}><span>{preset.short}</span>{preset.label}</button><ClickHelp label={`${preset.label}プリセット`}>{selectedLineIsDrama3 ? "Drama3ではステップ数ではなくサンプリング設定を使います。" : preset.description}</ClickHelp></span>)}</div>
-          </div>
-          {selectedLineIsDrama3 && <p className="engine-compatibility-note" role="note">Drama3のボイスを使用中です。Irodori専用の話速・ステップ数・CFG・caption・詳細設定は保存値を保持したまま無効化されます。</p>}
-          <div className="parameter-grid">
-            <LabeledSlider label="話速" value={selectedLine.params.speed.toFixed(2)} min={0.5} max={1.5} step={0.05} onChange={(value) => updateSelectedParams({ speed: value })} disabled={selectedLineIsDrama3} />
-            <LabeledSlider label="ステップ数" value={selectedLine.params.numSteps} min={1} max={80} step={1} onChange={(value) => updateSelectedParams({ numSteps: value, quality: "custom" })} disabled={selectedLineIsDrama3} />
-            <LabeledSlider label="テキスト忠実度 (CFG)" value={selectedLine.params.cfgScaleText.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleText: value })} disabled={selectedLineIsDrama3} />
-            <LabeledSlider label="声の寄せ (CFG)" value={selectedLine.params.cfgScaleSpeaker.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleSpeaker: value })} disabled={selectedLineIsDrama3 || !model.use_speaker_condition} />
-            <LabeledSlider label={model.irodori_version === 5 ? "声質 (CFG)" : "Voice Design (CFG)"} value={selectedLine.params.cfgScaleCaption.toFixed(1)} min={0} max={10} step={0.1} onChange={(value) => updateSelectedParams({ cfgScaleCaption: value })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} />
-            <label className={`seed-control ${selectedLineIsDrama3 ? "disabled" : ""}`}><span>シード</span><div><input type="number" value={selectedLine.params.seed ?? ""} placeholder="ランダム" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ seed: event.target.value === "" ? null : Number(event.target.value) })} /><IconButton label="ランダムシード" onClick={() => updateSelectedParams({ seed: Math.floor(Math.random() * 2_147_483_647) })} disabled={selectedLineIsDrama3}><ArrowsClockwise size={17} /></IconButton></div></label>
-          </div>
-          <div className="caption-row">
-            <div className="caption-control">
-              <div className="caption-label-help"><label htmlFor="selected-line-caption"><span>{model.irodori_version === 5 ? "Style Caption（演技・話し方）" : "Voice Design caption"}</span><input id="selected-line-caption" value={selectedLine.caption} placeholder="例：落ち着いた優しい声で、ゆっくり話す" onChange={(event) => mutateLine(selectedLine.id, { caption: event.target.value })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} /></label><ClickHelp label="Voice Design caption">{selectedLineIsDrama3 ? "Drama3では本文中の [タグ] を使います。保存済みcaptionは残ります。" : "読み上げ文ではなく、声の感情・雰囲気・演技を指示します。"}</ClickHelp></div>
-              {model.irodori_version === 5 && !selectedLineIsDrama3 && <div className="caption-control">
-                {(!selectedLineVoice || selectedLineVoice.sourceType === "none") && <label>Voice Caption（声質）<input value={selectedLine.voiceCaption ?? ""} maxLength={1000} onChange={(e) => mutateLine(selectedLine.id, { voiceCaption: e.target.value })} placeholder="例：落ち着いた柔らかい女性の声" /></label>}
-                <label>生成尺（秒・空欄で自動）<input type="number" min={0.1} max={60} step={0.1} value={selectedLine.seconds ?? ""} onChange={(e) => mutateLine(selectedLine.id, { seconds: e.target.value === "" ? null : Math.min(60, Math.max(0.1, Number(e.target.value))) })} /></label>
-                <label>続き生成：先行音声のローカルパス<input value={selectedLine.continuationWav ?? ""} onChange={(e) => mutateLine(selectedLine.id, { continuationWav: e.target.value })} placeholder="D:\\Audio\\previous.wav" /></label>
-                <label>先行音声の文字起こし<input value={selectedLine.originalText ?? ""} onChange={(e) => mutateLine(selectedLine.id, { originalText: e.target.value })} placeholder="先行音声の台詞" /></label>
-                <div className="parameter-grid"><LabeledSlider label="演技 (Style CFG)" value={(selectedLine.params.cfgScaleStyle ?? 5).toFixed(1)} min={0} max={10} step={0.1} onChange={value=>updateSelectedParams({cfgScaleStyle:value})}/><LabeledSlider label="タグ (Tag CFG)" value={(selectedLine.params.cfgScaleTag ?? 5).toFixed(1)} min={0} max={10} step={0.1} onChange={value=>updateSelectedParams({cfgScaleTag:value})}/></div>
-                <button type="button" className="secondary-button" disabled={!selectedLine.text.trim()} onClick={()=>{setTagTarget({id:selectedLine.id,text:selectedLine.text,caption:selectedLine.caption});setView("tags");}}><MagicWand size={17}/>LLMで演技タグを提案</button>
-                <p>台詞内で [gentle] や &lt;whisper&gt;…&lt;/whisper&gt; などの演技タグを利用できます。</p>
-              </div>}
-              <CaptionPresetButtons value={selectedLine.caption} onChange={(caption) => mutateLine(selectedLine.id, { caption })} disabled={selectedLineIsDrama3 || !model.use_caption_condition} />
-            </div>
-            <button className="advanced-toggle" onClick={() => setAdvancedOpen((open) => !open)} disabled={selectedLineIsDrama3} title={selectedLineIsDrama3 ? "Drama3ではIrodori詳細設定を使いません" : undefined}><GearSix size={18} />詳細設定<CaretDown size={16} className={advancedOpen ? "open" : ""} /></button>
-          </div>
-          {advancedOpen && <div className="advanced-panel"><label>CFG方式<select value={selectedLine.params.cfgGuidanceMode} disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ cfgGuidanceMode: event.target.value })}><option value="independent">Independent</option><option value="joint">Joint</option><option value="alternating">Alternating</option></select></label><label>時間スケジュール<select value={selectedLine.params.tScheduleMode} disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ tScheduleMode: event.target.value })}><option value="linear">Linear</option><option value="sway">Sway</option></select></label><label>Truncation<input type="number" step="0.05" value={selectedLine.params.truncationFactor ?? ""} placeholder="無効" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ truncationFactor: event.target.value === "" ? null : Number(event.target.value) })} /></label><label>Speaker KV Scale<input type="number" step="0.1" value={selectedLine.params.speakerKvScale ?? ""} placeholder="無効" disabled={selectedLineIsDrama3} onChange={(event) => updateSelectedParams({ speakerKvScale: event.target.value === "" ? null : Number(event.target.value) })} /></label></div>}
-        </section>
-      )}
-
-      {speakingLine && <div className="now-speaking"><div><span><SpeakerHigh size={19} weight="fill" />NOW SPEAKING</span><strong>{speakingLine.text}</strong></div><IconButton label="停止" onClick={stopPlayback}><X size={20} /></IconButton></div>}
-      {toast && <div className={`toast ${toast.tone}`} key={toast.id}>{toast.tone === "error" ? <WarningCircle size={20} /> : <Check size={20} />}{toast.message}</div>}
+      {view !== "script" && toast && <div className={'toast ' + toast.tone} key={toast.id}>{toast.tone === "error" ? <WarningCircle size={20} /> : <Check size={20} />}{toast.message}</div>}
+      {activeModal === "commands" && <CommandPalette commands={commands} onClose={() => setActiveModal(null)} />}
       <EmojiPicker picker={emojiPicker} expanded={emojiExpanded} onExpandedChange={setEmojiExpanded} onSelect={insertEmoji} onClose={() => setEmojiPicker(null)} />
 
       {activeModal === "model" && <Modal title="ベースモデル" eyebrow="BASE MODEL · LOCAL RUNTIME" onClose={() => setActiveModal(null)} wide>
@@ -2778,7 +2844,7 @@ function App() {
         <textarea className="large-textarea" rows="12" value={importText} onChange={(event) => { setImportText(event.target.value); setImportPreview(null); }} placeholder={'最初の文章を入力します。\n次の文章は改行して入力します。'} />
         <div className="import-preview-summary"><strong>{(importPreview?.lines || splitImportedText(importText).map((line) => line.text)).length}行</strong><span>プレビュー後に確定します</span></div>
         {importPreview?.warnings?.length > 0 && <ul className="modal-description">{importPreview.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-        <div className="modal-actions"><button className="secondary-button" onClick={() => { setImportPreview(null); setActiveModal(null); }}>キャンセル</button><button className="primary-button" onClick={() => { const lines = splitImportedText(importPreview ? toImportedText(importPreview) : importText, { voiceId: selectedVoiceId || project.voices[0]?.id }); if (lines.length) { mutateProject((current) => ({ ...current, lines: [...current.lines, ...lines] })); setSelectedLineId(lines[0].id); setImportText(""); setImportPreview(null); setActiveModal(null); notify(`${lines.length}行を追加しました`, "success"); } }} disabled={!importText.trim() || importFileBusy}><Plus size={19} />台本へ追加</button></div>
+        <div className="modal-actions"><button className="secondary-button" onClick={() => { setImportPreview(null); setActiveModal(null); }}>キャンセル</button><button className="primary-button" onClick={() => { const lines = splitImportedText(importPreview ? toImportedText(importPreview) : importText, importDefaults); if (lines.length) { mutateProject((current) => ({ ...current, lines: [...current.lines, ...lines] })); focusLine(lines[0].id); setImportText(""); setImportPreview(null); setActiveModal(null); notify(`${lines.length}行を追加しました`, "success"); } }} disabled={!importText.trim() || importFileBusy || !importDefaults}><Plus size={19} />台本へ追加</button></div>
       </Modal>}
 
       {activeModal === "annotations" && annotationTarget && <Modal title="読み注釈" eyebrow="READING ANNOTATIONS" onClose={() => { setAnnotationTarget(null); setAnnotationDetected([]); setActiveModal(null); }} wide>
@@ -2852,6 +2918,7 @@ function App() {
 
       {activeModal === "settings" && <Modal title="設定と診断" eyebrow="STUDIO SETTINGS" onClose={() => setActiveModal(null)} wide scrollable>
         <div className="settings-layout">
+          <DirectorSettings director={director} />
           <BackendManager
             status={bootstrap?.backend}
             tools={diagnostics?.environment}

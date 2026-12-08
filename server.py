@@ -78,6 +78,8 @@ from studio_backend.engine import ManagedModelLoadError, ModelOwnershipConflict,
 from studio_backend.exporter import create_production_zip
 from studio_backend.generated_audio import delete_generated_audio_files
 from studio_backend.model_catalog import build_model_catalog, standard_checkpoint
+from studio_backend.llm_providers import create_llm_router
+from studio_backend.caption_presets import create_caption_presets_router
 from studio_backend.irodori_tags import (
     TagModelRequest, TagAnnotationRequest, configured_base as tag_llm_base,
     list_models as list_tag_llm_models, annotate as annotate_irodori_tags,
@@ -181,7 +183,7 @@ gpu_job_launch_lock = threading.RLock()
 project_audio_lock = threading.RLock()
 model_notice_lock = threading.RLock()
 model_runtime_notice: str | None = None
-app = FastAPI(title="Irodori Studio Local API", version="0.4.0")
+app = FastAPI(title="Irodori Studio Local API", version="0.5.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -190,7 +192,7 @@ app.add_middleware(
         "http://terminal.local:4173",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
 # Unlike the broad Studio UI CORS policy above, this middleware is path-scoped
@@ -391,6 +393,8 @@ reader_router = create_reader_router(
     token_store=reader_token_store,
 )
 app.include_router(reader_router)
+app.include_router(create_llm_router(WORKSPACE))
+app.include_router(create_caption_presets_router(voice_profile_store, VOICE_DIR / "caption-presets.json"))
 
 
 @app.get("/api/health")

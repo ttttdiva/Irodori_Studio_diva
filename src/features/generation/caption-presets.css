@@ -1,0 +1,10 @@
+.production-caption-presets { display: grid; gap: 5px; min-width: 0; }
+.caption-presets-current { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.caption-presets-current span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.production-caption-presets button { padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); }
+.caption-presets-current button { flex: none; }
+.caption-presets-manager > summary { cursor: pointer; }
+.production-caption-presets label { display: block; margin-block: .35rem; }
+.production-caption-presets label > select, .production-caption-presets label > textarea, .production-caption-presets label > input:not([type="checkbox"]) { display: block; width: 100%; box-sizing: border-box; }
+.production-caption-presets textarea { resize: vertical; }
+.caption-presets-actions { display: flex; flex-wrap: wrap; gap: .25rem; }

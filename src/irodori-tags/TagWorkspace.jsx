@@ -1,47 +1,35 @@
 import React,{useEffect,useMemo,useState} from "react";
-import {api} from "../api.js";
-import {IrodoriTagTextarea} from "./IrodoriTagTextarea.jsx";
-import {loadIrodoriTags,searchTags,SCOPED_TAGS,TIER_LABELS,SEARCH_HINTS} from "./core.js";
+import {loadIrodoriTags,searchTags,SCOPED_TAGS,TIER_LABELS} from "./core.js";
 import "./tag-workspace.css";
 
-const PAGE=100;
-const SETTINGS_KEY="irodori-v5-tag-llm";
-function getSettings(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}");}catch{return {};}}
-export function TagWorkspace({initialText="",initialDirection="",onApply,notify}){
- const [rows,setRows]=useState([]),[loadError,setLoadError]=useState("");
- const [query,setQuery]=useState(""),[tier,setTier]=useState(0),[page,setPage]=useState(0);
- const [text,setText]=useState(initialText),[direction,setDirection]=useState(initialDirection),[result,setResult]=useState("");
- const [settings,setSettings]=useState(getSettings),[models,setModels]=useState([]),[busy,setBusy]=useState(""),[error,setError]=useState(""),[unlisted,setUnlisted]=useState([]);
- useEffect(()=>{let live=true;loadIrodoriTags().then(r=>{if(live)setRows(r);}).catch(()=>{if(live)setLoadError("公式辞書を読み込めませんでした");});api.tagLlmConfig().then(c=>{if(live)setSettings(s=>({...s,baseUrl:s.baseUrl||c.base_url}));}).catch(()=>{});return()=>{live=false;};},[]);
- useEffect(()=>{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));},[settings]);
- const found=useMemo(()=>searchTags(rows,query,{tier,limit:PAGE,offset:page*PAGE}),[rows,query,tier,page]);
- const pages=Math.max(1,Math.ceil(found.total/PAGE));
- const copy=async(value)=>{try{await navigator.clipboard.writeText(value);notify?.("コピーしました","success");}catch{notify?.("コピーできませんでした","error");}};
- async function discover(){setBusy("models");setError("");try{const r=await api.tagLlmModels(settings.baseUrl);setModels(r.models||[]);if(!settings.model&&r.models?.length===1)setSettings(s=>({...s,model:r.models[0]}));if(!r.models?.length)setError("利用できるモデルがありません");}catch(e){setError(e.message);}finally{setBusy("");}}
- async function generate(){setBusy("annotate");setError("");setResult("");setUnlisted([]);try{const r=await api.annotateTags({base_url:settings.baseUrl,model:settings.model,text,direction});setResult(r.text);setUnlisted(r.unlisted_tags||[]);}catch(e){setError(e.message);}finally{setBusy("");}}
+const ROW_HEIGHT=54, VIEW_HEIGHT=540, OVERSCAN=5;
+const read=(key)=>{try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[];}catch{return [];}};
+const FAVORITES="irodori-tag-favorites", RECENT="irodori-tag-recent";
+export function TagWorkspace({onInsertTag,notify}){
+ const [rows,setRows]=useState([]),[error,setError]=useState("");
+ const [query,setQuery]=useState(""),[tier,setTier]=useState(0),[view,setView]=useState("all"),[type,setType]=useState("descriptive"),[scroll,setScroll]=useState(0);
+ const [favorites,setFavorites]=useState(()=>read(FAVORITES)),[recent,setRecent]=useState(()=>read(RECENT));
+ useEffect(()=>{let live=true;loadIrodoriTags().then(r=>{if(live)setRows(r);}).catch(()=>{if(live)setError("公式辞書を読み込めませんでした");});return()=>{live=false;};},[]);
+ useEffect(()=>{localStorage.setItem(FAVORITES,JSON.stringify(favorites));},[favorites]);
+ useEffect(()=>{localStorage.setItem(RECENT,JSON.stringify(recent));},[recent]);
+ const found=useMemo(()=>{const result=type==="scoped"?(tier?[]:SCOPED_TAGS.filter(([tag,meaning])=>`${tag} ${meaning}`.includes(query.trim().toLowerCase())).map(([tag,meaning])=>[tag,0,meaning])):searchTags(rows,query,{tier,limit:rows.length}).items;const id=([tag])=>type==="scoped"?`scope:${tag}`:tag;if(view==="favorites")return result.filter(row=>favorites.includes(id(row)));if(view==="recent"){const byTag=new Map(result.map(row=>[id(row),row]));return recent.flatMap(tag=>byTag.has(tag)?[byTag.get(tag)]:[]);}return result;},[rows,query,tier,view,type,favorites,recent]);
+ const first=Math.max(0,Math.floor(scroll/ROW_HEIGHT)-OVERSCAN),visible=found.slice(first,first+Math.ceil(VIEW_HEIGHT/ROW_HEIGHT)+OVERSCAN*2);
+ const mark=(tag)=>setRecent(old=>[tag,...old.filter(x=>x!==tag)].slice(0,50));
+ const value=(tag)=>type==="scoped"?`<${tag}></${tag}>`:`[${tag}]`;
+ const keyFor=(tag)=>type==="scoped"?`scope:${tag}`:tag;
+ async function copy(tag){try{await navigator.clipboard.writeText(value(tag));mark(keyFor(tag));notify?.("コピーしました","success");}catch{notify?.("コピーできませんでした","error");}}
+ const change=(setter,value)=>{setter(value);setScroll(0);};
  return <main className="irodori-tag-workspace">
-  <header><div><small>IRODORI V5 / PERFORMANCE</small><h1>演技タグライブラリ</h1><p>公式学習辞書 · {rows.length.toLocaleString()} 件。英語タグを台詞に挿入します。</p></div></header>
-  <div className="irodori-tag-workspace-grid">
-   <section className="irodori-tag-catalog">
-    <h2>公式タグ一覧</h2>
-    <div className="irodori-tag-search"><input aria-label="タグ検索" placeholder="英語または日本語（例：ささやき、笑い）" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/><select aria-label="頻出度" value={tier} onChange={e=>{setTier(Number(e.target.value));setPage(0);}}><option value={0}>すべての頻出度</option>{[1,2,3].map(t=><option key={t} value={t}>{TIER_LABELS[t]}</option>)}</select></div>
-    <p className="irodori-tag-help">日本語検索は代表的な感情・動作を英語の検索語に対応付けています（全件翻訳ではありません）。公式タグは自由記述も可能です。</p>
-    {loadError&&<p role="alert">{loadError}</p>}
-    <div className="irodori-tag-scopes"><strong>範囲指定タグ</strong>{SCOPED_TAGS.map(([tag,meaning])=><button type="button" key={tag} onClick={()=>copy("<"+tag+"></"+tag+">")} title={meaning}>{tag} · {meaning}</button>)}</div>
-    <div className="irodori-tag-page"><span>{found.total.toLocaleString()} 件 · {page+1}/{pages} ページ</span><button type="button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>前へ</button><button type="button" disabled={page+1>=pages} onClick={()=>setPage(p=>p+1)}>次へ</button></div>
-    <div className="irodori-tag-results">{found.items.map(([tag,n])=><div key={tag} className="irodori-tag-result"><span>{tag}</span><small data-tier={n}>{TIER_LABELS[n]}</small><button type="button" onClick={()=>copy("["+tag+"]")}>コピー</button></div>)}</div>
-   </section>
-   <section className="irodori-tag-director">
-    <h2>AI演技ディレクター</h2><p>LLMに台詞を渡して、話す内容を変えずに演技タグを提案させます。生成前に接続先を確認してください。</p>
-    <label>OpenAI互換API URL<input value={settings.baseUrl||""} onChange={e=>{setSettings(s=>({...s,baseUrl:e.target.value}));setModels([]);}} placeholder="http://127.0.0.1:8080/v1"/></label>
-    <div className="irodori-tag-search"><label>LLMモデル<input list="irodori-tag-models" value={settings.model||""} onChange={e=>setSettings(s=>({...s,model:e.target.value}))} placeholder="モデルID"/><datalist id="irodori-tag-models">{models.map(m=><option key={m} value={m}/>)}</datalist></label><button type="button" disabled={Boolean(busy)||!settings.baseUrl} onClick={discover}>{busy==="models"?"取得中…":"モデル一覧を取得"}</button></div>
-    <label>台詞</label><IrodoriTagTextarea enabled value={text} rows={5} onValueChange={setText} aria-label="タグ提案の元台詞" maxLength={4000}/>
-    <label>演技指示（任意）<textarea value={direction} onChange={e=>setDirection(e.target.value)} rows={3} maxLength={1000} placeholder="例：最初は穏やかに、途中で少し驚いて、最後は優しく"/></label>
-    <button type="button" className="primary-button" disabled={Boolean(busy)||!text.trim()||!settings.baseUrl||!settings.model?.trim()} onClick={generate}>{busy==="annotate"?"LLMで提案中…":"LLMでタグを提案"}</button>
-    {error&&<p role="alert">{error}</p>}
-    {result&&<><label>タグ付き台詞（編集可能）</label><IrodoriTagTextarea enabled value={result} rows={7} onValueChange={setResult} aria-label="タグ提案結果"/>{unlisted.length>0&&<p className="irodori-tag-help">公式頻出辞書に未収録の自由記述: {unlisted.join("、")}</p>}<div className="irodori-tag-search"><button type="button" onClick={()=>copy(result)}>結果をコピー</button>{onApply&&<button type="button" className="primary-button" onClick={()=>onApply(result)}>元の行に適用</button>}</div></>}
-    <p className="irodori-tag-help">ローカルのOpenAI互換APIを使用します。明示設定したHTTPSプロバイダーも利用可能です。APIキーはサーバー環境変数で管理され、画面には保存しません。</p>
-   </section>
-  </div>
+  <header><h1>演技タグ辞書</h1><p>公式 Irodori v5 · {rows.length.toLocaleString()} 件</p></header>
+  <section className="irodori-tag-catalog">
+   <div className="irodori-tag-search"><input aria-label="タグ検索" placeholder="英語または日本語で検索" value={query} onChange={e=>change(setQuery,e.target.value)}/><select aria-label="種類" value={type} onChange={e=>{change(setType,e.target.value);setTier(0);}}><option value="descriptive">演技タグ</option><option value="scoped">範囲指定タグ</option></select><select aria-label="頻出度" disabled={type==="scoped"} value={tier} onChange={e=>change(setTier,Number(e.target.value))}><option value={0}>すべての頻出度</option>{[1,2,3].map(t=><option key={t} value={t}>{TIER_LABELS[t]}</option>)}</select><select aria-label="表示" value={view} onChange={e=>change(setView,e.target.value)}><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="recent">最近使用</option></select></div>
+   <p className="irodori-tag-help">日本語訳は機械翻訳です。挿入されるのは公式の英語表記です。</p>
+   {error&&<p role="alert">{error}</p>}
+   <details className="irodori-tag-scopes"><summary>範囲指定タグ（7種類）</summary><p>開始タグと終了タグで囲んだ範囲に適用します。</p>{SCOPED_TAGS.map(([tag,meaning])=><div key={tag}><code>{`<${tag}>…</${tag}>`}</code> · {meaning}</div>)}</details>
+   <p className="irodori-tag-count">{found.length.toLocaleString()} 件</p>
+   <div key={`${query}:${tier}:${view}:${type}`} className="irodori-tag-results" style={{height:VIEW_HEIGHT}} onScroll={e=>setScroll(e.currentTarget.scrollTop)}>
+    <div style={{height:found.length*ROW_HEIGHT,position:"relative"}}>{visible.map(([tag,n,meaning],index)=>{const key=keyFor(tag);return <div key={key} className="irodori-tag-result" style={{position:"absolute",top:(first+index)*ROW_HEIGHT,height:ROW_HEIGHT,left:0,right:0}}><button type="button" aria-label={`${tag}を${favorites.includes(key)?"お気に入りから外す":"お気に入りに追加"}`} onClick={()=>setFavorites(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key])}>{favorites.includes(key)?"★":"☆"}</button><span>{tag}{meaning&&` · ${meaning}`}</span><small data-tier={n}>{TIER_LABELS[n]}</small><button type="button" onClick={()=>copy(tag)}>コピー</button><button type="button" disabled={!onInsertTag} onClick={()=>{onInsertTag(value(tag));mark(key);}}>挿入</button></div>;})}</div>
+   </div>
+  </section>
  </main>;
 }

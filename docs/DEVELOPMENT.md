@@ -304,7 +304,7 @@ Gitへ追加するものではありません。リリースZIPへはbuild-relea
 
 The script validates that `package.json` matches the requested version, builds the frontend unless `-SkipBuild` is explicit, writes the ZIP under ignored `artifacts/`, and emits a sibling `.sha256` file. A packaged checkout contains no frontend source and therefore `start-studio.ps1` uses its bundled client without requiring Node.js; a source checkout retains dependency installation and source-freshness rebuilding.
 
-`.github/workflows/release-package.yml` runs on a published GitHub Release, checks out that release tag, sets up Node.js and .NET 8, tests and builds the frontend, builds the launcher and package with the same scripts, preserves it as a workflow artifact, and attaches the ZIP plus checksum to the Release. Manual dispatch builds and preserves the artifact without modifying a Release.
+`.github/workflows/release-package.yml` builds and preserves the ZIP and checksum on manual dispatch for an existing tag. Inspected release assets are uploaded to GitHub separately.
 
 ## Persistent schema compatibility
 
@@ -326,6 +326,16 @@ Generated WAV and metadata are staged before job completion. Production ZIPs are
 
 Server-saved voice profiles under `workspace/voices/profiles.json` are the source of truth for the shared Voice Library and require stable `profile_id`, `speaker_uuid` and `style_id`. Projects retain a compatible snapshot plus the profile ID. Reconcile by ID on load; only use a unique exact-name match to migrate legacy projects. Do not regenerate stable IDs during ordinary edits. The legacy `workspace/voicevox/profiles.json` is copied once when the shared store does not yet exist.
 
+### Production dialogue, presets and AI director
+
+The project keeps each dialogue in the existing `lines` array. Its text may include internal newlines. Each line still owns its reading offsets and takes. The optional `defaultVoiceId` controls the voice for new dialogue. A line can store `captionPresetId` and `captionPresetBaseline` alongside its copied `caption` and optional `voiceCaption`. The baseline contains the fields applied at selection time. Comparison is against the baseline, so edits to the template do not change the line or its modified status. Existing projects require no conversion.
+
+Caption preset collections are stored in `workspace/voices/caption-presets.json` and keyed by the existing voice profile ID. Back up this file with `workspace/voices/profiles.json` and the managed voice assets. The collection includes a default preset ID, ordered stable IDs and a revision. The API rejects stale revisions before atomically replacing the index. Project saves and exports include the copied conditions independently of that index.
+
+The editor resolves production commands in `src/features/generation/production-commands.js` after the textarea's completion handling. It checks IME composition before taking over a key. Focus and row selection share the same stable ID. An AI request captures the originating project session and dialogue revision before submitting. A delayed result applies only while that target is current. The editor remaps reading offsets where the same annotated surface remains contiguous.
+
+Provider profiles and the last selection live in `workspace/llm-providers.json`. The settings API returns redacted metadata, and Windows DPAPI protects saved keys for the current user account. Store credentials on each system where they are used. The production selectors list models discovered through each configured OpenAI-compatible endpoint. The director sends the selected dialogue, neighboring context, voice and caption information, direction and a bounded set of official tags. The server verifies original spoken text and scoped tags before returning a result. See [DESIGN.md](../DESIGN.md) for the editor interaction contract.
+
 ### Voice Profile reference ownership
 
 Reference audio selected from Downloads, Desktop or another user folder is an import source, not a permanent runtime dependency. A successful save performs **copy-on-save** into `workspace/voices/assets/<profile_id>/references/` and stores only those managed paths in the profile's `ref_wavs`. The profile directory uses the stable `profile_id`, never the display name, so renaming a profile does not move its assets. Managed filenames must be safe and collision-resistant (the shared safe-stem helper plus a content hash is the preferred form), and selecting the same bytes again for one profile must not create an unnecessary duplicate. The existing `VoiceProfileRequest` limit of 32 references and its supported audio extensions remain in force.
@@ -342,7 +352,7 @@ Playback volume and output routing are browser-local preferences. Both Script an
 
 `DESIGN.md` is the canonical interaction contract for every workspace. Shared resource controls and dialogs live in `src/components/StudioUI.jsx`; do not recreate tab-specific naming or confirmation overlays.
 
-The user-facing primary navigation is `生成 / ボイス / 学習`. `ライブ読み上げ` is a
+The user-facing primary navigation is `生成 / 演技タグ / ボイス / 学習`. `ライブ読み上げ` is a
 secondary low-latency action, and Recorder is a nested `学習 > コーパス録音` mode.
 Internal state names such as `script`, `live` and `recorder` may remain for
 compatibility, but they must not leak back into the primary information architecture.
