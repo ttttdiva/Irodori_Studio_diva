@@ -8,7 +8,8 @@ from studio_backend import llm_providers as llm
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm, "_local_catalog", lambda provider: {"actual": provider["base_url"]})
     app = FastAPI()
     app.include_router(llm.create_llm_router(tmp_path))
     return TestClient(app)
@@ -70,3 +71,52 @@ def test_single_shortlist_tag_is_strict_and_preserves_input(client, monkeypatch)
     assert client.post("/api/llm/annotate", json=payload).status_code == 400
     payload["text"] = "a" * 4000
     assert client.post("/api/llm/annotate", json=payload).status_code == 400
+
+def test_cli_providers_are_builtin_and_dispatch_one_shot(client, monkeypatch):
+    from studio_backend import director_cli
+    monkeypatch.setattr(director_cli, "executable", lambda kind: [kind + ".exe"])
+    providers = {item["id"]: item for item in client.get("/api/llm/settings").json()["providers"]}
+    for kind in ("codex", "claude", "grok"):
+        assert providers[kind]["kind"] == kind and providers[kind]["base_url"] == ""
+        assert "default" in client.get(f"/api/llm/providers/{kind}/models").json()["models"]
+    calls = []
+    def complete(kind, model, messages, scratch, cancelled):
+        calls.append((kind, model, messages))
+        return "[gentle]"
+    monkeypatch.setattr(director_cli, "complete", complete)
+    for kind in ("codex", "claude", "grok"):
+        result = client.post("/api/llm/annotate", json={"provider_id": kind, "model": "default", "text": "こんにちは。"})
+        assert result.status_code == 200
+        assert result.json()["text"] == "[gentle]こんにちは。"
+    assert [x[0] for x in calls] == ["codex", "claude", "grok"]
+
+
+def test_openai_prefers_actual_models_and_reasoning_token_parameter(client, monkeypatch):
+    seen = []
+    def request(provider, route, body=None):
+        if route == "/models":
+            return {"data": [{"id": "gpt-5.6-luna"}, {"id": "gpt-6.1-sol"}, {"id": "text-embedding-3-small"}]}
+        seen.append(body)
+        return {"choices": [{"message": {"content": "[gentle]"}}]}
+    monkeypatch.setattr(llm, "_request", request)
+    assert client.get("/api/llm/providers/openai/models").json()["models"] == ["gpt-6.1-sol", "gpt-5.6-luna"]
+    response = client.post("/api/llm/annotate", json={"provider_id": "openai", "model": "gpt-6.1-sol", "text": "hello"})
+    assert response.status_code == 200
+    assert "max_completion_tokens" in seen[0] and "max_tokens" not in seen[0] and "temperature" not in seen[0]
+
+
+def test_provider_selection_remembers_each_model(client):
+    for provider, model in (("codex", "gpt-6.2-sol"), ("claude", "opus")):
+        assert client.put("/api/llm/selection", json={"provider_id": provider, "model": model}).status_code == 200
+    assert client.get("/api/llm/settings").json()["selected_models"] == {"codex": "gpt-6.2-sol", "claude": "opus"}
+
+
+def test_cli_parser_and_rejects_option_injection(monkeypatch, tmp_path):
+    from studio_backend import director_cli as cli
+    monkeypatch.setattr(cli, "executable", lambda kind: [kind + ".exe"])
+    for kind in ("codex", "claude", "grok"):
+        with pytest.raises(ValueError):
+            cli.command(kind, "--dangerous", tmp_path)
+    assert cli.output_text("codex", '\n'.join((json.dumps({"type":"item.completed","item":{"type":"agent_message","text":"[gentle]"}}),json.dumps({"type":"turn.completed"})))) == "[gentle]"
+    assert cli.output_text("claude", json.dumps({"result":"[gentle]","is_error":False})) == "[gentle]"
+    assert cli.output_text("grok", "[gentle]") == "[gentle]"

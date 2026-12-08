@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { DotsSixVertical, DotsThree, Play, SpinnerGap } from "@phosphor-icons/react";
 import { audioUrl } from "../../api.js";
 import { IrodoriTagTextarea } from "../../irodori-tags/IrodoriTagTextarea.jsx";
+import { voiceDisplayName, voiceOptionLabel } from "./voice-display.js";
 
 function lineStatus(line) {
   if (line.status === "queued") return "待機中";
@@ -26,29 +27,34 @@ export function ScriptLine({ line, index, sortable = {}, voice, voices, presets 
     const node = editor.current;
     if (!node) return undefined;
     const resize = () => {
-      node.style.height = "auto";
+      if (CSS.supports("field-sizing", "content")) { node.style.removeProperty("height"); return; }
+      node.style.height = "0px";
       const style = getComputedStyle(node);
       const borders = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
       node.style.height = `${node.scrollHeight + borders}px`;
     };
     resize();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
-    observer?.observe(node.parentElement);
-    return () => observer?.disconnect();
-  }, [line.text]);
+    let lastWidth = node.getBoundingClientRect().width;
+    const widthObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const width = node.getBoundingClientRect().width;
+      if (width !== lastWidth) { lastWidth = width; resize(); }
+    });
+    widthObserver?.observe(node);
+    return () => widthObserver?.disconnect();
+  }, [line.text, isV5, overlay]);
   const closeMenu = () => { setMenu(null); menuButton.current?.focus(); };
   const action = (fn) => { closeMenu(); fn?.(); };
   const missingPreset = line.captionPresetId && !presets.some((preset) => preset.id === line.captionPresetId);
   return <article {...(sortable.containerProps || {})} className={`generation-line ${selected ? "selected" : ""} ${speaking ? "speaking" : ""} ${sortable.isDragging ? "sortable-source-hidden" : ""} ${overlay ? "sortable-overlay-item" : ""}`} aria-hidden={overlay || undefined} onClick={overlay ? undefined : onSelect} onFocusCapture={overlay ? undefined : onSelect}>
     <button {...(sortable.handleProps || {})} className="generation-line-handle" type="button" aria-label={`${index + 1}番目の台詞を並び替え`} tabIndex={overlay ? -1 : undefined}><DotsSixVertical size={17} /></button>
     <span className="generation-line-number" aria-hidden="true">{index + 1}</span>
-    <select className="generation-line-voice" value={voice?.id || ""} aria-label={`${index + 1}番目の台詞のボイス`} disabled={generating || overlay} onChange={(event) => onChangeVoice(event.target.value)}>{voices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    <select className="generation-line-voice" title={voiceDisplayName(voice).full} value={voice?.id || ""} aria-label={`${index + 1}番目の台詞のボイス`} disabled={generating || overlay} onChange={(event) => onChangeVoice(event.target.value)}>{voices.map((item) => <option key={item.id} value={item.id}>{voiceOptionLabel(item, voices)}</option>)}</select>
     <select className="generation-line-preset" value={line.captionPresetId || ""} aria-label={`${index + 1}番目の台詞のキャプションプリセット`} disabled={overlay} onChange={(event) => onApplyPreset(presets.find((item) => item.id === event.target.value) || null)}>
       <option value="">プリセットなし</option>
       {missingPreset && <option value={line.captionPresetId} disabled>適用元なし</option>}
       {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
     </select>
-    <div className="generation-line-text"><IrodoriTagTextarea enabled={!overlay && isV5} showTools={false} ref={(node) => { editor.current = node; if (typeof textareaRef === "function") textareaRef(node); else if (textareaRef) textareaRef.current = node; }} value={line.text} rows={1} placeholder="台詞を入力" aria-label={`${index + 1}番目の台詞`} readOnly={overlay} tabIndex={overlay ? -1 : undefined} onValueChange={onTextChange} onSelect={(event) => onTextSelection(event.currentTarget)} onKeyUp={(event) => onTextSelection(event.currentTarget)} onClick={(event) => onTextSelection(event.currentTarget)} /></div>
+    <div className="generation-line-text"><IrodoriTagTextarea enabled={!overlay && isV5} showTools={false} ref={(node) => { editor.current = node; if (typeof textareaRef === "function") textareaRef(node); else if (textareaRef) textareaRef.current = node; }} value={line.text} rows={1} wrap="soft" placeholder="台詞を入力" aria-label={`${index + 1}番目の台詞`} readOnly={overlay} tabIndex={overlay ? -1 : undefined} onValueChange={onTextChange} onSelect={(event) => onTextSelection(event.currentTarget)} onKeyUp={(event) => onTextSelection(event.currentTarget)} onClick={(event) => onTextSelection(event.currentTarget)} /></div>
     <span className={`generation-line-status ${line.status === "failed" ? "error" : ""}`} title={line.error || lineStatus(line)}>{aiBusy ? "AI処理中" : speaking ? "再生中" : lineStatus(line)}</span>
     <button type="button" className="generation-line-play" aria-label={canPlay ? "再生" : "生成して再生"} title={canPlay ? "再生" : "生成して再生"} disabled={overlay || (!canGenerate && !canPlay) || generating} onClick={onPlay}>{generating ? <SpinnerGap className="spin" size={17} /> : <Play size={17} weight="fill" />}</button>
     <button ref={menuButton} type="button" className="generation-line-menu-button" aria-label="台詞の操作" aria-haspopup="menu" aria-expanded={Boolean(menu)} disabled={overlay} onClick={(event) => { const r = event.currentTarget.getBoundingClientRect(); setMenu(menu ? null : { top: Math.min(r.bottom, window.innerHeight - 280), right: window.innerWidth - r.right }); }}><DotsThree size={20} weight="bold" /></button>

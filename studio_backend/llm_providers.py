@@ -1,7 +1,9 @@
 """Standalone OpenAI-compatible provider settings and production director API."""
 from __future__ import annotations
 
+import asyncio
 import base64
+import concurrent.futures
 import ctypes
 import json
 import os
@@ -17,19 +19,23 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
 from studio_backend.irodori_tags import SCOPED, STARTERS, guide, official_tags, validate_annotation
+from studio_backend import director_cli
 
 _DEFAULTS = {
-    "local": {"name": "ローカル (OpenAI互換)", "base_url": "http://127.0.0.1:8080/v1"},
+    "local": {"name": "ローカルLLM", "base_url": "http://127.0.0.1:8080/v1", "kind": "local"},
     "openai": {"name": "OpenAI", "base_url": "https://api.openai.com/v1"},
     "openrouter": {"name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1"},
     "ollama": {"name": "Ollama", "base_url": "http://127.0.0.1:11434/v1"},
+    "codex": {"name": "Codex", "base_url": "", "kind": "codex"},
+    "claude": {"name": "Claude Code", "base_url": "", "kind": "claude"},
+    "grok": {"name": "Grok Build", "base_url": "", "kind": "grok"},
 }
 _ID = re.compile(r"[a-zA-Z0-9_-]{1,64}\Z")
 
 
 class ProviderUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    base_url: str = Field(min_length=1, max_length=512)
+    base_url: str = Field(default="", max_length=512)
     api_key: str | None = Field(default=None, max_length=4096)
 
 
@@ -120,6 +126,8 @@ def _request(provider: dict[str, Any], route: str, body: dict | None = None) -> 
         except (ValueError, UnicodeError) as exc:
             raise ValueError("APIキーを読み込みできません。設定し直してください") from exc
         headers["Authorization"] = "Bearer " + key
+    elif provider.get("id") == "openai" and provider.get("base_url") == _DEFAULTS["openai"]["base_url"] and os.getenv("OPENAI_API_KEY"):
+        headers["Authorization"] = "Bearer " + os.environ["OPENAI_API_KEY"]
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(_base_url(provider["base_url"]) + route,
@@ -146,11 +154,16 @@ class ProviderStore:
     def _load(self) -> dict:
         if not self.path.exists():
             return {"providers": {key: dict(value) for key, value in _DEFAULTS.items()},
-                    "selected_provider": "local", "selected_model": ""}
+                    "selected_provider": "local", "selected_model": "", "selected_models": {}}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or not isinstance(data.get("providers"), dict):
                 raise ValueError
+            for key, defaults in _DEFAULTS.items():
+                old = data["providers"].get(key, {})
+                data["providers"][key] = {**defaults, **old}
+                if defaults.get("kind") in director_cli.CLI_NAMES:
+                    data["providers"][key] = dict(defaults)
             return data
         except (OSError, ValueError) as exc:
             raise ValueError("LLM設定を読み込めません。設定ファイルを確認してください") from exc
@@ -168,14 +181,18 @@ class ProviderStore:
         with self.lock:
             data = self._load()
             return {"providers": [{"id": key, "name": p["name"], "base_url": p["base_url"],
+                                  "kind": p.get("kind", "api"),
                                   "has_api_key": bool(p.get("key"))}
                                  for key, p in data["providers"].items()],
                     "selected_provider": data.get("selected_provider", "local"),
-                    "selected_model": data.get("selected_model", "")}
+                    "selected_model": data.get("selected_model", ""),
+                    "selected_models": data.get("selected_models", {})}
 
     def update(self, provider_id: str, update: ProviderUpdate) -> dict:
         if not _ID.fullmatch(provider_id):
             raise ValueError("プロバイダーIDが不正です")
+        if provider_id in director_cli.CLI_NAMES:
+            raise ValueError("CLIは既存のログイン状態を使用します。URL・APIキーの設定は不要です")
         base = _base_url(update.base_url)
         name = update.name.strip()
         if not name:
@@ -188,7 +205,7 @@ class ProviderStore:
                 raise ValueError("URLを変更する場合はAPIキーを再入力または削除してください")
             key = old.get("key", "") if update.api_key is None else (
                 base64.b64encode(_crypt(update.api_key.encode("utf-8"))).decode("ascii") if update.api_key else "")
-            data["providers"][provider_id] = {"name": name, "base_url": base, "key": key}
+            data["providers"][provider_id] = {"name": name, "base_url": base, "key": key, **({"kind": "local"} if provider_id == "local" else {})}
             self._save(data)
             return self.settings()
 
@@ -197,7 +214,7 @@ class ProviderStore:
             provider = self._load()["providers"].get(provider_id)
             if provider is None:
                 raise ValueError("プロバイダーが見つかりません")
-            return dict(provider)
+            return {**provider, "id": provider_id}
 
     def select(self, selection: Selection) -> dict:
         with self.lock:
@@ -206,6 +223,7 @@ class ProviderStore:
                 raise ValueError("プロバイダーが見つかりません")
             data["selected_provider"] = selection.provider_id
             data["selected_model"] = selection.model
+            data.setdefault("selected_models", {})[selection.provider_id] = selection.model
             self._save(data)
             return self.settings()
 
@@ -218,6 +236,7 @@ class ProviderStore:
                 data["providers"][provider_id] = dict(_DEFAULTS[provider_id])
             else:
                 del data["providers"][provider_id]
+            data.setdefault("selected_models", {}).pop(provider_id, None)
             if data.get("selected_provider") == provider_id:
                 data["selected_provider"] = "local"
                 data["selected_model"] = ""
@@ -225,7 +244,55 @@ class ProviderStore:
             return self.settings()
 
 
-def _annotate(provider: dict, request: DirectorRequest) -> dict:
+def _model_ids(provider: dict) -> list[str]:
+    data = _request(provider, "/models").get("data", [])
+    if not isinstance(data, list):
+        raise ValueError("モデル一覧の形式が不正です")
+    return list(dict.fromkeys(item["id"] for item in data if isinstance(item, dict)
+        and isinstance(item.get("id"), str) and 0 < len(item["id"]) <= 256))[:500]
+
+
+_LOCAL_PORTS = (8080, 8094, 8095, 8096, 30000, 11434, 1234, 52415, 1919)
+
+
+def _local_catalog(provider: dict) -> dict[str, str]:
+    # Always prefer the explicitly configured endpoint. Known loopback
+    # OpenAI-compatible ports include AoiTalk's managed Strata profiles.
+    primary = provider["base_url"]
+    candidates = list(dict.fromkeys([primary, *[
+        f"http://127.0.0.1:{port}/v1" for port in _LOCAL_PORTS]]))
+    def discover(base):
+        try:
+            return base, _model_ids({**provider, "base_url": base,
+                "key": provider.get("key") if base == primary else ""})
+        except ValueError:
+            return base, []
+    found = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(candidates))) as pool:
+        for base, models in pool.map(discover, candidates):
+            for model in models:
+                found.setdefault(model, base)
+    return found
+
+
+def discover_models(provider: dict) -> list[str]:
+    kind = provider.get("kind", "api")
+    if kind in director_cli.CLI_NAMES:
+        return director_cli.list_models(kind)
+    if kind == "local":
+        models = list(_local_catalog(provider))
+        if not models:
+            raise ValueError("ローカルLLMが停止中です。AoiTalk等からモデルを起動するか設定で接続先を指定してください")
+        return models
+    models = _model_ids(provider)
+    if provider.get("id") == "openai":
+        preferred = ["gpt-6.1-sol", "gpt-5.6-luna"]
+        models = [m for m in preferred if m in models] + [m for m in models if m not in preferred and m.startswith("gpt-")]
+    return models
+
+
+def _annotate(provider: dict, request: DirectorRequest, *, scratch: Path | None = None,
+              cancelled: threading.Event | None = None) -> dict:
     if not request.model.strip():
         raise ValueError("モデルを選択してください")
     context = request.context.model_dump() if hasattr(request.context, "model_dump") else request.context.dict()
@@ -234,7 +301,7 @@ def _annotate(provider: dict, request: DirectorRequest) -> dict:
     match = re.search(r"Prefer official frequent descriptions: (.*?)\. Other", reference)
     ranked = match.group(1).split('; ') if match else list(STARTERS)
     shortlist = tuple(dict.fromkeys(tag for tag in ranked if tag in official_tags()))
-    result = _request(provider, "/chat/completions", {
+    payload = {
         "model": request.model,
         "messages": [{"role": "system", "content":
                       'You are a speech director. Choose ONE appropriate performance tag for the input. '
@@ -249,9 +316,29 @@ def _annotate(provider: dict, request: DirectorRequest) -> dict:
                         "direction": request.direction, "context": context}, ensure_ascii=False) +
                         '\nRespond with one bracketed shortlist tag only; do not repeat the dialogue.'}],
         "temperature": 0.3, "max_tokens": 1800, "stream": False,
-    })
+    }
+    kind = provider.get("kind", "api")
+    if kind in director_cli.CLI_NAMES:
+        if scratch is None:
+            raise ValueError("CLI作業領域が設定されていません")
+        content = director_cli.complete(kind, request.model, payload["messages"], scratch, cancelled)
+    else:
+        if kind == "local":
+            endpoint = _local_catalog(provider).get(request.model)
+            if not endpoint:
+                raise ValueError("選択したローカルモデルが停止しています。モデルを起動して再取得してください")
+            provider = {**provider, "base_url": endpoint,
+                        "key": provider.get("key") if endpoint == provider["base_url"] else ""}
+        if provider.get("id") == "openai":
+            payload.pop("temperature", None)
+            payload.pop("max_tokens", None)
+            payload["max_completion_tokens"] = 4096
+        result = _request(provider, "/chat/completions", payload)
+        try:
+            content = result["choices"][0]["message"]["content"].strip()
+        except (KeyError, IndexError, AttributeError, TypeError) as exc:
+            raise ValueError("LLMからテキスト応答を取得できませんでした") from exc
     try:
-        content = result["choices"][0]["message"]["content"].strip()
         single = re.fullmatch(r"\[([^\[\]\n]+)\]", content)
         if single:
             tag = single.group(1)
@@ -322,18 +409,27 @@ def create_llm_router(workspace: Path) -> APIRouter:
     @router.get("/providers/{provider_id}/models")
     def models(provider_id: str):
         try:
-            data = _request(store.provider(provider_id), "/models").get("data", [])
-            if not isinstance(data, list):
-                raise ValueError("モデル一覧の形式が不正です")
-            return {"models": list(dict.fromkeys(item["id"] for item in data if isinstance(item, dict)
-                              and isinstance(item.get("id"), str) and 0 < len(item["id"]) <= 256))[:500]}
+            return {"models": discover_models(store.provider(provider_id))}
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.post("/annotate")
-    def annotate(value: DirectorRequest):
+    async def annotate(value: DirectorRequest, request: Request):
+        cancelled = threading.Event()
         try:
-            return _annotate(store.provider(value.provider_id), value)
+            provider = store.provider(value.provider_id)
+            scratch = workspace.parent / ".runtime" / "director-turns"
+            task = asyncio.create_task(asyncio.to_thread(
+                _annotate, provider, value, scratch=scratch, cancelled=cancelled))
+            try:
+                while not task.done():
+                    if await request.is_disconnected():
+                        cancelled.set()
+                        break
+                    await asyncio.wait({task}, timeout=0.25)
+                return await task
+            finally:
+                cancelled.set()
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

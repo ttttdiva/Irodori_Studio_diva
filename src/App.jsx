@@ -2323,7 +2323,7 @@ function App() {
   };
 
   const canTagLine = (line, voice = project.voices.find((item) => item.id === line?.voiceId)) => (
-    model.irodori_version === 5 && !isDrama3Voice(voice) && Boolean(line?.text.trim() && director.providerId && director.model)
+    model.irodori_version === 5 && !isDrama3Voice(voice) && Boolean(line?.text.trim() && director.providerId && director.model && !director.loading && director.models.includes(director.model))
   );
 
   const annotateLine = async (id) => {

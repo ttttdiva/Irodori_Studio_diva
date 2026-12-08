@@ -3,6 +3,7 @@ import { DotsSixVertical, Plus, SidebarSimple, UserSound } from "@phosphor-icons
 import { SortableList } from "../../components/SortableList.jsx";
 import { IconButton } from "../../components/StudioUI.jsx";
 import { VoiceThumbnail } from "../../components/VoiceThumbnail.jsx";
+import { voiceDisplayName } from "./voice-display.js";
 import "./GenerationWorkspace.css";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -40,7 +41,7 @@ function ResizeHandle({ side, value, onChange }) {
 
 /** Three independently scrolling panes. The caller owns all production state. */
 export function GenerationWorkspace({ left, children, right, status }) {
-  const [leftWidth, setLeftWidth] = useState(200);
+  const [leftWidth, setLeftWidth] = useState(232);
   const [rightWidth, setRightWidth] = useState(300);
   const [leftOpen, setLeftOpen] = useState(() => !window.matchMedia("(max-width: 1050px)").matches);
   const [rightOpen, setRightOpen] = useState(() => !window.matchMedia("(max-width: 1050px)").matches);
@@ -60,12 +61,14 @@ export function GenerationWorkspace({ left, children, right, status }) {
 export function GenerationVoiceSidebar({ voices, selectedVoiceId, onSelect, onReorder, onAdd, onManage, renderDefault }) {
   const [query, setQuery] = useState("");
   const filtered = voices.filter((voice) => (voice.name || "").toLocaleLowerCase("ja-JP").includes(query.trim().toLocaleLowerCase("ja-JP")));
-  const renderVoice = (voice, index, sortable = {}) => <div
+  const renderVoice = (voice, index, sortable = {}) => {
+    const display = voiceDisplayName(voice);
+    return <div
     {...(sortable.containerProps || {})}
     className={`generation-voice-row ${voice.id === selectedVoiceId ? "selected" : ""} ${sortable.isDragging ? "sortable-source-hidden" : ""} ${sortable.overlay ? "sortable-overlay-item" : ""}`}
   >
     <button type="button" className="generation-voice-handle" {...(sortable.handleProps || {})} aria-label={`${voice.name}を並び替え`} disabled={Boolean(query.trim()) || sortable.overlay} title={query.trim() ? "検索を解除すると並び替えできます" : "ボイスを並び替え"}><DotsSixVertical size={17} /></button>
-    <button type="button" className="generation-voice-select" aria-pressed={voice.id === selectedVoiceId} onClick={() => onSelect(voice.id)} onKeyDown={(event) => {
+    <button type="button" className="generation-voice-select" title={display.full} aria-label={display.full} aria-pressed={voice.id === selectedVoiceId} onClick={() => onSelect(voice.id)} onKeyDown={(event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
       const buttons = Array.from(event.currentTarget.closest(".generation-voice-sidebar").querySelectorAll(".generation-voice-select"));
@@ -73,10 +76,11 @@ export function GenerationVoiceSidebar({ voices, selectedVoiceId, onSelect, onRe
       next?.focus();
       next?.click();
     }} tabIndex={sortable.overlay ? -1 : undefined}>
-      <VoiceThumbnail voice={voice} size={32} /><span>{voice.name || "名称未設定"}</span>
+      <VoiceThumbnail voice={voice} size={32} /><span className="generation-voice-label"><strong>{display.name}</strong>{display.work && <small>{display.work}</small>}</span>
     </button>
     {renderDefault?.(voice)}
   </div>;
+  };
   return <div className="generation-voice-sidebar">
     <div className="generation-sidebar-heading"><strong>ボイス</strong><div><button type="button" onClick={onAdd} aria-label="ボイスを追加" title="ボイスを追加"><Plus size={17} /></button><button type="button" onClick={onManage} aria-label="ボイスを管理" title="ボイスを管理"><UserSound size={17} /></button></div></div>
     <label className="generation-voice-search"><span className="sr-only">ボイスを検索</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ボイスを検索" /></label>

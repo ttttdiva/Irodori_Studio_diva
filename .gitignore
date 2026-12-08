@@ -27,3 +27,5 @@
 *.pfx
 *.p12
 /temp/
+/.env
+/.env.*

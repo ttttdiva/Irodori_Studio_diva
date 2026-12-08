@@ -1,5 +1,12 @@
 # Changelog
 
+## DIVA v0.5.1 — 2026-12-08
+
+- Fix dialogue text wrapping and automatic editor height across model switches and pane resizing.
+- Separate work and character display labels without changing stable voice profiles.
+- Add stateless Codex, Claude Code and Grok Build adapters, OpenAI model prioritization, live local model discovery, remembered model selections and reconnect control.
+- Refine the Japanese tag dictionary with speech-specific glossary normalization.
+
 ## DIVA v0.5.0 — 2026-12-08
 
 - Rebuilt the generation workspace around a resizable three-pane dialogue editor with keyboard navigation, playback, a command palette and an inline status bar.

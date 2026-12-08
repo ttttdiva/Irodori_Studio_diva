@@ -128,3 +128,7 @@ at revision `254120945fd9a61278ac2171ab07c831d56838fa` (MIT License), followed b
 automated cleanup and selected manual corrections. The translations are machine
 generated and can contain errors; the official English tags and frequency tiers
 remain in the separate upstream dictionary. Model weights are not included.
+
+### v0.5.1 Japanese tag glossary revision
+
+The existing Japanese machine-translated dictionary is corrected with a curated speech-direction glossary and deterministic compound-phrase normalization (scripts/normalize_tag_translations.py). Official English tags and tiers remain unchanged. No claim of complete human proofreading is made.
