@@ -53,6 +53,8 @@ from studio_backend.model_catalog import (
     QUANTIZATION_TYPES_BY_SUBFOLDER,
     inspect_checkpoint,
     quantization_compatibility,
+    supports_official_performance_emoji,
+    shared_v5_checkpoint,
 )
 from studio_backend.models import ModelLoadRequest, SynthesisPayload
 from studio_backend.irodori_v5_runtime import V5Runtime, V5RuntimeKey, is_v5_checkpoint
@@ -171,7 +173,7 @@ class StudioEngine:
                     return {"loaded": True, "owned": self._owner_loaded}
                 raise ModelOwnershipConflict("Model is reserved by another operation")
             if operation_id:
-                allowed = {model.hf_source for model in CATALOG_MODELS if model.id in {"irodori-v4.1-anime", "irodori-v5-small"}}
+                allowed = {model.hf_source for model in CATALOG_MODELS if model.id in {"irodori-v4.1-anime", "irodori-v5-small", "irodori-v5-small-mf"}}
                 if (operation_id in self._released_operations or request.engine != "irodori"
                         or request.checkpoint not in allowed or request.model != request.checkpoint):
                     raise ModelOwnershipConflict("Operation cannot acquire this model")
@@ -368,7 +370,8 @@ class StudioEngine:
                 # location; its resolved HF blob is not a standalone checkpoint.
                 checkpoint = str(local_path.absolute())
             else:
-                checkpoint = str(download_hf_checkpoint(checkpoint_raw))
+                shared = shared_v5_checkpoint(checkpoint_raw)
+                checkpoint = str(shared if shared is not None else download_hf_checkpoint(checkpoint_raw))
 
             checkpoint_info = inspect_checkpoint(Path(checkpoint))
             if checkpoint_info["metadata_error"]:
@@ -419,6 +422,11 @@ class StudioEngine:
                     "codec_device": key.codec_device,
                     "codec_precision": key.codec_precision,
                     "irodori_version": 5 if v5 else 4,
+                    "is_meanflow": bool(runtime.info.get("is_meanflow")) if v5 else bool(getattr(getattr(runtime, "model_cfg", None), "flow_parameterization", None) == "meanflow"),
+                    "director_annotation_format": "v5_tag" if v5 else (
+                        "v4_emoji" if supports_official_performance_emoji(checkpoint_raw)
+                        or supports_official_performance_emoji(checkpoint) else None
+                    ),
                     "use_caption_condition": True if v5 else bool(runtime.model_cfg.use_caption_condition),
                     "use_speaker_condition": True if v5 else bool(runtime.model_cfg.use_speaker_condition_resolved),
                     "use_duration_predictor": True if v5 else bool(runtime.model_cfg.use_duration_predictor),
@@ -484,6 +492,11 @@ class StudioEngine:
     def status(self) -> dict[str, Any]:
         info = dict(self._model_info or {"loaded": False})
         info.setdefault("engine", getattr(self, "_engine_name", "irodori"))
+        runtime = getattr(self, "_runtime", None)
+        if isinstance(runtime, V5Runtime):
+            for field in ("inference_backend", "tensorrt_calls", "tensorrt_fallback_calls", "tensorrt_error"):
+                if field in runtime.info:
+                    info[field] = runtime.info[field]
         info["loading"] = self._model_loading
         info["load_error"] = self._model_error
         info["queue_depth"] = self._queue.qsize()
@@ -657,6 +670,8 @@ class StudioEngine:
                     else None
                 )
                 v5 = isinstance(runtime, V5Runtime)
+                meanflow = bool(runtime.info.get('is_meanflow')) if v5 else getattr(getattr(runtime, 'model_cfg', None), 'flow_parameterization', None) == 'meanflow'
+                num_steps = payload.num_steps if payload.num_steps is not None else (4 if meanflow else 20 if v5 else 40)
                 if not v5 and payload.seconds and payload.seconds > 30:
                     raise ValueError("Irodori v4 generation is limited to 30 seconds")
                 if lora_adapter and not v5:
@@ -687,6 +702,8 @@ class StudioEngine:
                         else (base_seed + index) % (2**63 - 1)
                     )
                     if v5:
+                        if meanflow and payload.voice_caption and payload.voice_caption.strip():
+                            raise ValueError("MeanFlow does not support Voice Caption; use reference audio or RF v5")
                         if payload.voice_caption and (ref_wavs or ref_embed):
                             raise ValueError("v5 voice caption and reference audio are mutually exclusive")
                         request = {
@@ -696,7 +713,7 @@ class StudioEngine:
                             "original_text": payload.original_text,
                             "continuation_wav": self._validated_file(payload.continuation_wav, "continuation audio") if payload.continuation_wav else None,
                             "seconds": payload.seconds, "duration_scale": 1.0 / payload.speed,
-                            "num_steps": payload.num_steps, "seed": segment_seed,
+                            "num_steps": num_steps, "seed": segment_seed,
                             "cfg_guidance_mode": payload.cfg_guidance_mode,
                             "cfg_scale_text": payload.cfg_scale_text, "cfg_scale_speaker": payload.cfg_scale_speaker,
                             "cfg_scale_voice": payload.cfg_scale_voice, "cfg_scale_style": payload.cfg_scale_style,
@@ -720,7 +737,7 @@ class StudioEngine:
                                 decode_mode="sequential",
                                 seconds=payload.seconds,
                                 duration_scale=1.0 / payload.speed,
-                                num_steps=payload.num_steps,
+                                num_steps=num_steps,
                                 seed=segment_seed,
                                 cfg_guidance_mode=payload.cfg_guidance_mode,
                                 cfg_scale_text=payload.cfg_scale_text,

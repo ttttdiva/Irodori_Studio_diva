@@ -197,6 +197,7 @@ export function buildSynthesisPayload({
   engine = IRODORI_ENGINE,
   synthesisText,
   irodoriVersion,
+  meanflow = false,
 }) {
   const resolvedEngine = engineForVoice(voice, { engine });
   const text = synthesisText ?? line?.text ?? "";
@@ -244,7 +245,7 @@ export function buildSynthesisPayload({
     ...common,
     caption,
     ...(irodoriVersion === 5 ? {
-      voice_caption: !voice || voice.sourceType === "none" ? String(line?.voiceCaption || "").trim() || null : null,
+      voice_caption: !meanflow && (!voice || voice.sourceType === "none") ? String(line?.voiceCaption || "").trim() || null : null,
       style_caption: caption,
       original_text: String(line?.originalText || "").trim() || null,
       continuation_wav: String(line?.continuationWav || "").trim() || null,

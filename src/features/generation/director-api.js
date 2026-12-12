@@ -15,5 +15,8 @@ export const directorApi = {
   deleteProvider: (id) => request(`/api/llm/providers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   select: (provider_id, model) => request("/api/llm/selection", json("PUT", { provider_id, model })),
   models: (id) => request(`/api/llm/providers/${encodeURIComponent(id)}/models`),
+  embeddingStatus: () => request("/api/llm/embedding"),
+  setEmbedding: (enabled, runtime_path = null) => request("/api/llm/embedding", json("PUT", { enabled, runtime_path })),
+  prepareEmbedding: (signal) => request("/api/llm/embedding/prepare", { method: "POST", signal }),
   annotate: (payload, signal) => request("/api/llm/annotate", { ...json("POST", payload), signal }),
 };

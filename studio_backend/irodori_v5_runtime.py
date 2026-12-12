@@ -19,6 +19,33 @@ from studio_backend.app_paths import studio_app_data_root
 V5_REVISION = "2cb61fbec0594815809cb59ed01487b1c7157060"
 V5_REPO = "Aratako/Irodori-TTS-v5-Small"
 _SETUP_LOCK = threading.Lock()
+_TRT_SETUP_ATTEMPTED = False
+_TRT_SETUP_ERROR: str | None = None
+TRT_REQUIREMENTS = ("tensorrt-rtx-cu12==1.7.1.116", "onnx==1.23.2")
+
+
+def ensure_v5_tensorrt(python: Path) -> str | None:
+    """Add optional Windows GPU dependencies without replacing the pinned Torch runtime."""
+    global _TRT_SETUP_ATTEMPTED, _TRT_SETUP_ERROR
+    with _SETUP_LOCK:
+        if _TRT_SETUP_ATTEMPTED:
+            return _TRT_SETUP_ERROR
+        _TRT_SETUP_ATTEMPTED = True
+        marker = managed_v5_root() / ".studio-v5-tensorrt-ready"
+        version = " ".join(TRT_REQUIREMENTS)
+        if marker.is_file() and marker.read_text().strip() == version:
+            return None
+        try:
+            probe = "import tensorrt_rtx, onnx; assert tensorrt_rtx.__version__ == '1.7.1.116' and onnx.__version__ == '1.23.2'"
+            if subprocess.run([str(python), "-c", probe], capture_output=True).returncode != 0:
+                subprocess.run(["uv", "pip", "install", "--python", str(python), *TRT_REQUIREMENTS],
+                               cwd=managed_v5_root(), check=True, timeout=180)
+                subprocess.run([str(python), "-c", probe], check=True)
+            marker.write_text(version + "\n")
+            return None
+        except (OSError, subprocess.SubprocessError) as exc:
+            _TRT_SETUP_ERROR = f"TensorRT setup unavailable: {exc}"
+            return _TRT_SETUP_ERROR
 
 
 def is_v5_checkpoint(source: str) -> bool:
@@ -95,6 +122,17 @@ class V5Runtime:
     """One resident subprocess. JSON-lines control, float32 audio encoded as base64."""
     def __init__(self, key: V5RuntimeKey):
         python = ensure_v5_python()
+        from studio_backend.model_catalog import read_safetensors_metadata
+        try:
+            config = json.loads(read_safetensors_metadata(Path(key.checkpoint)).get('config_json', '{}'))
+            meanflow = config.get('flow_parameterization') == 'meanflow'
+        except (OSError, ValueError, TypeError, AttributeError):
+            meanflow = 'v5-small-mf' in key.checkpoint.casefold()
+        trt_enabled = (not meanflow and os.name == "nt" and key.model_device.startswith("cuda")
+                       and key.model_precision == "bf16"
+                       and os.environ.get("IRODORI_V5_TENSORRT", "1") != "0")
+        trt_error = ensure_v5_tensorrt(python) if trt_enabled else None
+        self._tensorrt_setup_error = trt_error
         worker = Path(__file__).with_name("irodori_v5_worker.py")
         self._process = subprocess.Popen(
             [str(python), "-u", str(worker)],
@@ -110,7 +148,9 @@ class V5Runtime:
                 "checkpoint": key.checkpoint, "model_device": key.model_device,
                 "model_precision": key.model_precision, "codec_device": key.codec_device,
                 "codec_precision": key.codec_precision,
-            }})
+            }, "tensorrt": trt_enabled and trt_error is None})
+            if trt_error:
+                self.info["tensorrt_error"] = trt_error
         except BaseException:
             self.unload()
             raise
@@ -134,6 +174,9 @@ class V5Runtime:
         response = self._call({"action": "synthesize", "request": request})
         raw = bytearray(base64.b64decode(response.pop("audio")))
         response["audio"] = torch.frombuffer(raw, dtype=torch.float32).clone().reshape(1, -1)
+        self.info.update(response.pop("acceleration", {}))
+        if self._tensorrt_setup_error:
+            self.info["tensorrt_error"] = self._tensorrt_setup_error
         return SimpleNamespace(**response)
 
     def unload(self):

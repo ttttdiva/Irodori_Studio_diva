@@ -1,0 +1,465 @@
+[
+  {
+    "emoji": "👂",
+    "label": "囁き",
+    "description": "耳元の音",
+    "featured": true,
+    "meaning_ja": "囁き、耳元の音",
+    "meaning_en": "Whisper, sounds close to the ear",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😮‍💨",
+    "label": "吐息",
+    "description": "溜息、寝息",
+    "featured": true,
+    "meaning_ja": "吐息、溜息、寝息",
+    "meaning_en": "Breath, sigh, sleeping breath",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "⏸️",
+    "label": "間",
+    "description": "沈黙",
+    "meaning_ja": "間、沈黙",
+    "meaning_en": "Pause, silence",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🤭",
+    "label": "笑い",
+    "description": "くすくす、含み笑い",
+    "featured": true,
+    "meaning_ja": "笑い（くすくす、含み笑いなど）",
+    "meaning_en": "Chuckle, giggle, suppressed laugh",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🥵",
+    "label": "喘ぎ",
+    "description": "うめき声、唸り声",
+    "meaning_ja": "喘ぎ、うめき声、唸り声",
+    "meaning_en": "Panting, moan, groan",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "📢",
+    "label": "エコー",
+    "description": "リバーブ",
+    "meaning_ja": "エコー、リバーブ",
+    "meaning_en": "Echo, reverb",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😏",
+    "label": "からかう",
+    "description": "甘えるように",
+    "meaning_ja": "からかうように、甘えるように",
+    "meaning_en": "Teasing, playfully sweet / coaxing",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🥺",
+    "label": "震え声",
+    "description": "自信なさげに",
+    "meaning_ja": "声を震わせながら、自信のなさげに",
+    "meaning_en": "Trembling voice, timidly / uncertainly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🌬️",
+    "label": "息切れ",
+    "description": "荒い息遣い、呼吸音",
+    "meaning_ja": "息切れ、荒い息遣い、呼吸音",
+    "meaning_en": "Shortness of breath, heavy breathing",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "😮",
+    "label": "息をのむ",
+    "description": "Gasp",
+    "meaning_ja": "息をのむ",
+    "meaning_en": "Gasp",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "👅",
+    "label": "舐める音",
+    "description": "咀嚼音、水音",
+    "meaning_ja": "舐める音、咀嚼音、水音",
+    "meaning_en": "Licking sound, chewing sound, wet sound",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "💋",
+    "label": "リップノイズ",
+    "description": "Lip smack",
+    "meaning_ja": "リップノイズ",
+    "meaning_en": "Lip smack / lip noise",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🫶",
+    "label": "優しく",
+    "description": "Tenderly",
+    "featured": true,
+    "meaning_ja": "優しく",
+    "meaning_en": "Gently, tenderly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😭",
+    "label": "泣き声",
+    "description": "嗚咽、悲しみ",
+    "featured": true,
+    "meaning_ja": "嗚咽、泣き声、悲しみ",
+    "meaning_en": "Sobbing, crying, sorrowfully / sadly",
+    "kinds": [
+      "event",
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😱",
+    "label": "悲鳴",
+    "description": "叫び、絶叫",
+    "meaning_ja": "悲鳴、叫び、絶叫",
+    "meaning_en": "Scream, shout, shriek",
+    "kinds": [
+      "event",
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😪",
+    "label": "眠そう",
+    "description": "気だるげに",
+    "meaning_ja": "眠そうに、気だるげに",
+    "meaning_en": "Sleepily, sluggishly / languidly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😴",
+    "label": "寝言",
+    "description": "いびき",
+    "meaning_ja": "寝言、いびき",
+    "meaning_en": "Sleep talking, snoring",
+    "kinds": [
+      "event",
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "⏩",
+    "label": "早口",
+    "description": "一気に、急いで",
+    "featured": true,
+    "meaning_ja": "早口、一気にまくしたてる、急いで",
+    "meaning_en": "Fast-speaking, rapid-fire, hurriedly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "📞",
+    "label": "電話越し",
+    "description": "スピーカー越し",
+    "meaning_ja": "電話越し、スピーカー越しのような音",
+    "meaning_en": "Over the phone, through a speaker",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🐢",
+    "label": "ゆっくり",
+    "description": "Slowly",
+    "featured": true,
+    "meaning_ja": "ゆっくりと",
+    "meaning_en": "Slowly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🥤",
+    "label": "飲み込む",
+    "description": "唾を飲む音",
+    "meaning_ja": "唾を飲み込む音",
+    "meaning_en": "Gulp, swallowing sound",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🤧",
+    "label": "咳・鼻",
+    "description": "咳き込み、鼻すすり",
+    "meaning_ja": "咳き込み、鼻をすする、くしゃみ、咳払い",
+    "meaning_en": "Coughing, sniffling, sneeze, clearing throat",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "😒",
+    "label": "舌打ち",
+    "description": "Tutting",
+    "meaning_ja": "舌打ち",
+    "meaning_en": "Tutting, clicking tongue",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "😰",
+    "label": "慌てる",
+    "description": "動揺、緊張、どもり",
+    "meaning_ja": "慌てて、動揺、緊張、どもり",
+    "meaning_en": "Panicked, agitated, nervous, stuttering",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😆",
+    "label": "喜び",
+    "description": "嬉しそうに",
+    "featured": true,
+    "meaning_ja": "喜びながら",
+    "meaning_en": "Joyfully, happily",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "💥",
+    "label": "勢いよく",
+    "description": "力強い勢い",
+    "meaning_ja": "勢いよく、勢いに任せて",
+    "meaning_en": "With force / momentum, forcefully",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😠",
+    "label": "怒り",
+    "description": "不満げ、拗ねる",
+    "featured": true,
+    "meaning_ja": "怒り、不満げに、拗ねながら",
+    "meaning_en": "Angry, displeased, sulking",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😲",
+    "label": "驚き",
+    "description": "感嘆",
+    "featured": true,
+    "meaning_ja": "驚き、感嘆",
+    "meaning_en": "Surprise, awe / exclamation",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🥱",
+    "label": "あくび",
+    "description": "Yawn",
+    "meaning_ja": "あくび",
+    "meaning_en": "Yawn",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "😖",
+    "label": "苦しげ",
+    "description": "Agonizingly",
+    "meaning_ja": "苦しげに",
+    "meaning_en": "Painfully, agonizingly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😟",
+    "label": "心配",
+    "description": "不安そうに",
+    "meaning_ja": "心配そうに",
+    "meaning_en": "Anxiously, worriedly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🫣",
+    "label": "照れ",
+    "description": "恥ずかしそうに",
+    "meaning_ja": "恥ずかしそうに、照れながら",
+    "meaning_en": "Shyly, bashfully",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🙄",
+    "label": "呆れ",
+    "description": "Exasperatedly",
+    "meaning_ja": "呆れたように",
+    "meaning_en": "Exasperatedly, rolling eyes",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😊",
+    "label": "楽しげ",
+    "description": "嬉しそうに",
+    "meaning_ja": "楽しげに、嬉しそうに",
+    "meaning_en": "Cheerfully, gladly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😎",
+    "label": "得意げ",
+    "description": "自信ありげに",
+    "meaning_ja": "得意げに、自信ありげに",
+    "meaning_en": "Confidently, proudly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "👌",
+    "label": "相槌",
+    "description": "頷く音",
+    "meaning_ja": "相槌、頷く音",
+    "meaning_en": "Backchanneling, sound of agreement",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🙏",
+    "label": "懇願",
+    "description": "お願いするように",
+    "meaning_ja": "懇願するように",
+    "meaning_en": "Pleadingly, begging",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🥴",
+    "label": "酔う",
+    "description": "Drunkenly",
+    "meaning_ja": "酔っ払って",
+    "meaning_en": "Drunkenly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🎵",
+    "label": "鼻歌",
+    "description": "Humming",
+    "meaning_ja": "鼻歌",
+    "meaning_en": "Humming",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "🤐",
+    "label": "口を塞ぐ",
+    "description": "Muffled",
+    "meaning_ja": "口を塞がれて",
+    "meaning_en": "Muffled (mouth covered)",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "😌",
+    "label": "安堵",
+    "description": "満足げに",
+    "meaning_ja": "安堵、満足げに",
+    "meaning_en": "Relieved, contentedly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "🤔",
+    "label": "疑問",
+    "description": "Questioning",
+    "meaning_ja": "疑問の声",
+    "meaning_en": "Questioning voice, wondering",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "💪",
+    "label": "力強く",
+    "description": "力を込めて",
+    "meaning_ja": "力を込めて、力強く",
+    "meaning_en": "With effort, strongly",
+    "kinds": [
+      "delivery"
+    ]
+  },
+  {
+    "emoji": "👃",
+    "label": "嗅ぐ音",
+    "description": "匂いを嗅ぐ音",
+    "meaning_ja": "匂いを嗅ぐ音",
+    "meaning_en": "Sniffing / smelling sound",
+    "kinds": [
+      "event"
+    ]
+  },
+  {
+    "emoji": "📖",
+    "label": "朗読",
+    "description": "ナレーション",
+    "meaning_ja": "ナレーション、独白、モノローグ",
+    "meaning_en": "Narration, monologue",
+    "kinds": [
+      "delivery"
+    ]
+  }
+]

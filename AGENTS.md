@@ -41,3 +41,13 @@ Record durable UI and product decisions in `DESIGN.md`, technical and persistenc
 - 恒久コード・スクリプト・テスト・仕様・永続データ・採用成果物は既存の正規配置を維持する。使い捨ての報告、無関係な退避版、重複するモデル・venv・依存・worktreeを増やさない。読み取り調査だけなら不要なファイルを作らない。
 - 成功・失敗・キャンセルを問わず、終了時に自分が起動した不要な検証プロセスと自分の不要な一時物だけを回収する。worktreeは統合・未保存差分・他者利用を確認してGitの正式手順で解除する。原本、採用成果物、本番DB/キュー/ロック、共有cache、他者の作業を保護し、一括削除・git clean/resetを代用しない。終了前に対象差分・残留物を確認し、保持する物や清掃失敗はパスと理由を報告する。
 - Git変更は既存のブランチ運用と今回のユーザー指定に従う。対象差分だけcommit・pushし、リモートSHAを確認する。未設定のremoteや公開先を勝手に作らず、他者差分・秘密情報・一時物をcommitしない。gitignoreは削除許可ではない。
+
+## ローカル検証・リリース運用
+
+- GitHub Actions / クラウドCIを使用・追加・再有効化しない。Actionsの実行結果や利用枠を調査・待機・完了条件・失敗報告に含めない。
+- 変更範囲に応じたローカル test / lint / typecheck / build と必要な実UI・実機QA、既存の配布ゲートは維持する。入口は `pwsh -NoProfile -File scripts/check.ps1`（`-Plan` はコマンド表示のみ、PASSではない）。未実施の検証をPASS扱いしない。
+- 依存の導入が必要な場合だけ `-InstallDependencies` を指定する。Python依存を追加するときは専用検証環境を使用し、稼働中の環境を変更しない。デスクトップ配布は `-BuildDesktop` または既存の専用リリース手順でローカルビルドする。push後はリモートSHAを確認し、公開は既存の公開手順・gh releaseで行う。他OSの検証は対応するローカル環境で行い、未実施は明記する。
+
+## ローカル検証の標準入口
+
+pwsh -NoProfile -File scripts/check.ps1 を共通入口とする。-Plan は予定表示のみで合格ではない。-Full は明示的な追加のビルド・全体検証用で、追加工程がない場合は通常検証と同じ。既存の -BuildDesktop 等の引数は互換性のため保持する。必要な実機・UI・リリース検証は既存規約どおり。GitHub Actions / クラウドCIは使用しない。

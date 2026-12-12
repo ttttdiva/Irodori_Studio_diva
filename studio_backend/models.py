@@ -140,7 +140,7 @@ class SynthesisPayload(BaseModel):
     no_ref: bool = False
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     seconds: float | None = Field(default=None, gt=0.0, le=60.0)
-    num_steps: int = Field(default=40, ge=1, le=120)
+    num_steps: int | None = Field(default=None, ge=1, le=120)
     seed: int | None = None
     cfg_guidance_mode: Literal["independent", "joint", "alternating"] = "independent"
     cfg_scale_text: float = Field(default=3.0, ge=0.0, le=12.0)

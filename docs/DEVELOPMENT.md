@@ -184,7 +184,8 @@ studio_backend/
 build-release.ps1        Allow-listed Windows runtime package and SHA-256 builder
 update-studio.ps1        Source-checkout fast-forward update and dependency synchronization
 tools/windows-launcher/   Native WinForms/WebView2 shell and backend lifecycle ownership
-.github/workflows/       Release-published package automation
+scripts/check.ps1       Local frontend and launcher verification
+scripts/release-local.ps1  Local release-tag packaging and optional upload
 ```
 
 `server.py` and `studio_backend/models.py` are the source of truth for the Studio HTTP
@@ -304,7 +305,7 @@ Gitへ追加するものではありません。リリースZIPへはbuild-relea
 
 The script validates that `package.json` matches the requested version, builds the frontend unless `-SkipBuild` is explicit, writes the ZIP under ignored `artifacts/`, and emits a sibling `.sha256` file. A packaged checkout contains no frontend source and therefore `start-studio.ps1` uses its bundled client without requiring Node.js; a source checkout retains dependency installation and source-freshness rebuilding.
 
-`.github/workflows/release-package.yml` builds and preserves the ZIP and checksum on manual dispatch for an existing tag. Inspected release assets are uploaded to GitHub separately.
+GitHub Actions are disabled. From a clean checkout matching the release tag, run pwsh -NoProfile -File scripts/release-local.ps1 -Tag vX.Y.Z. The local frontend tests/build and launcher contract tests precede ZIP packaging and SHA-256 verification. Add -Upload only to attach the two checked assets to an existing release. -Plan lists commands and is not verification.
 
 ## Persistent schema compatibility
 
@@ -459,3 +460,48 @@ Available cached headers take precedence over known-source shortcuts. Unverifiab
 `.pt` inputs get an explicit error; existing job metadata and outputs stay intact.
 Use the current virtualenv executable path without resolving its symlink when
 launching preprocessing/training subprocesses.
+
+
+### Irodori v5 TensorRT-RTX inference
+
+On Windows, the managed v5 Small RF backend automatically uses TensorRT-RTX
+1.7.1 (CUDA 12 package) for CUDA BF16 velocity evaluations; PyTorch 2.10 and
+the v4 runtime remain unchanged. The Studio-owned v5 environment installs
+ONNX and TensorRT on demand. The text/caption/speaker/prefix encoders, duration
+predictor, CFG and codec remain in the pinned upstream PyTorch runtime. The
+serialized dynamic engine is keyed by graph version, checkpoint file identity,
+precision, GPU and TensorRT version, and stored in the managed v5 backend's
+`tensorrt-cache` directory. First-use export/build is slower; later calls use
+the engine. The model status and generation messages report the actual backend,
+TensorRT and fallback counts and errors. Do not label a fallback as TensorRT.
+
+New lines and direct synthesis requests with omitted steps use the model
+standard (v5: 20; v4: 40); explicit saved values and live/API profiles are
+preserved. Choose the higher-quality preset to use 40 steps. Set
+`IRODORI_V5_TENSORRT=0` before starting Studio to disable acceleration.
+LoRA, MeanFlow, non-BF16/non-CUDA, disabled KV cache, unsupported input
+shapes (batch >6, latent frames >750, concatenated context >2048), and
+TensorRT setup/build/execution failures use the normal PyTorch path. Never
+modify the upstream checkout to install or enable TensorRT.
+
+For reproducible GPU benchmarking, run `scripts/benchmark_v5_tensorrt.py`
+in the managed v5 Python environment with its upstream checkout on PYTHONPATH.
+Pass the local v5 checkpoint and a task-local --output directory; optionally
+pass --reference. It records baseline 40/20-step and cold/warm TensorRT 20-step
+latencies, stage timings, execution counts, finite output and waveform RMSE.
+
+### v4/v4.1 emoji director
+
+The manual palette and AI director share `studio_backend/irodori_emojis.json`, matching all 45 code-point sequences and bilingual meanings in [the upstream v4.1 annotation specification](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small/blob/main/EMOJI_ANNOTATIONS.md). The v4 Small and Large specifications match; official quantized variants inherit emoji control. Unknown checkpoints, v3 (also reported as runtime family 4), and the independently annotated Anime fine-tune are excluded from automatic direction. The loaded model publishes `director_annotation_format`; old API clients default to v5 tags. In v4 the same immutable source-boundary planner supplies one direct Choice batch per four positions, with separate event and delivery menus, none, and an explicit optional twofold repeat decision. Dual-use choices are deduplicated by position. The LLM alternative returns the same criterion IDs as JSON. The renderer only inserts dictionary sequences, preserving Unicode and authored marks; reading-span interiors are excluded. Returned code-point insertion metadata drives reading remapping and inverse undo/redo. No EmbeddingGemma retrieval is entered for v4.
+
+### Jev dictionary director
+
+Jev (TypeSafe, jev-latest) is the default tag engine for v5, including a one-time selection migration that preserves previously selected models. The built-in provider uses the official System One endpoint and a saved DPAPI key or the local Studio .env TYPESAFE_API_KEY / JEV_API_KEY. The API key never goes to the frontend. Dialogue and direction are transmitted only when the user invokes the director. The pure-Python index classifies every bundled dictionary entry into multiple event/delivery families and acoustic facets. Stage one selects a family and attribute at immutable text boundaries; stage two selects from at most 32 real candidates with a companion no-match question. Programmatic rendering preserves authored markup and spoken text. Long input is processed in small batches, and errors do not silently fall back to an LLM. Embedding retrieval is optional and disabled by default.
+
+#### Optional semantic tag retrieval
+
+The pinned public unsloth/embeddinggemma-2-GGUF revision 031f0d4b35536f69ab3509d4893c923264fcf253 uses only the 175,673,856-byte UD-Q4_K_XL text backbone. llama.cpp runs with device none, zero GPU layers, no multimodal projector, an ephemeral authenticated loopback endpoint, and a single concurrent worker. No model process is started when disabled. The model is loaded only for preparation or a semantic lookup and the child tree is terminated on completion/error/cancellation. Model files are resolved through the shared Hugging Face cache; the optional machine-local llama-server path is saved in workspace/llm-providers.json. The public dictionary and Japanese translations are fingerprinted; document vectors are truncated to 256 dimensions and L2-normalized before writing workspace/tag-embedding/index.npz atomically. Interrupted preparation checkpoints contain only dictionary vectors and are resumable. A request-local query cache is not persisted. Retrieval adds up to eight distinct candidates from the complete dictionary, respecting event vs delivery, while preserving up to 24 baseline candidates and the existing 32-candidate cap. Jev remains the final selector. Missing/corrupt index or local inference errors are returned as an explicit warning without falling back to another LLM.
+
+### v5 Small MF
+
+The official MeanFlow variant uses four steps by default, fixed guidance and no Voice Caption. The v5 worker exposes its MeanFlow capability in model status and uses PyTorch instead of the RF TensorRT accelerator. The installed v5 exports may be shared via IRODORI_MODEL_ROOT or AI/models/Cold_F/tts on the repository drive. Workbench can acquire the MF checkpoint using its official repository ID. Existing RF selections and saved explicit step counts remain intact.

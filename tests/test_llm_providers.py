@@ -25,7 +25,7 @@ def test_settings_and_live_discovery_redact_credentials(client, monkeypatch, tmp
     assert client.get("/api/llm/providers/custom/models").json() == {"models": ["one", "two"]}
     assert client.put("/api/llm/selection", json={"provider_id": "custom", "model": "two"}).status_code == 200
     assert client.get("/api/llm/settings").json()["selected_model"] == "two"
-    assert client.delete("/api/llm/providers/custom").json()["selected_provider"] == "local"
+    assert client.delete("/api/llm/providers/custom").json()["selected_provider"] == "jev"
 
 
 def test_annotation_passes_context_and_rejects_changed_text(client, monkeypatch):

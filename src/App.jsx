@@ -49,7 +49,7 @@ import { DirectorSelectors, DirectorSettings, useDirectorControls } from "./feat
 import { directorApi } from "./features/generation/director-api.js";
 import { CommandPalette } from "./features/generation/CommandPalette.jsx";
 import { productionCommandForKey } from "./features/generation/production-commands.js";
-import { remapTaggedReadings } from "./features/generation/tagged-readings.js";
+import { directorAnnotationFormat, remapInsertedReadings, remapTaggedReadings } from "./features/generation/tagged-readings.js";
 import "./features/generation/production-chrome.css";
 import {
   appliedReadingFromAnnotation,
@@ -72,6 +72,7 @@ import {
   formatDuration,
   hydrateProject,
   QUALITY_PRESETS,
+  meanflowQualityPresets,
   uid,
 } from "./defaults.js";
 import {
@@ -460,6 +461,8 @@ function App() {
   const generationPromisesRef = useRef(new Map());
   const generationCancelsRef = useRef(new Map());
   const directorRequestsRef = useRef(new Map());
+  const directorModelRef = useRef(model);
+  directorModelRef.current = model;
   const externalEditsRef = useRef(new Map());
   const lineRevisionsRef = useRef(new Map());
   const liveQueueRef = useRef([]);
@@ -1145,8 +1148,9 @@ function App() {
       voice,
       synthesisText: synthTextForLine(line.text, line.readings),
       irodoriVersion: model.irodori_version,
+      meanflow: model.is_meanflow === true,
     });
-  }, [model.irodori_version]);
+  }, [model.irodori_version, model.is_meanflow]);
 
   const openAnnotationEditor = useCallback(async (line) => {
     if (!line?.text?.trim()) {
@@ -1247,7 +1251,7 @@ function App() {
       const line = paramsOverride
         ? { ...baseLine, params: { ...baseLine.params, ...paramsOverride } }
         : baseLine;
-      const input = synthesisInputKey(baseLine, voice, model.irodori_version);
+      const input = synthesisInputKey(baseLine, voice, model.irodori_version, model.is_meanflow === true);
       const stillInProject = () => projectSessionRef.current === session;
       const getLatestLine = () => stillInProject()
         && projectRef.current.lines.find((item) => item.id === lineId);
@@ -1273,7 +1277,7 @@ function App() {
         const latestLine = getLatestLine();
         const sameInput = latestLine
           && baseLine.voiceId === latestLine.voiceId
-          && input === synthesisInputKey(latestLine, voiceForLine(latestProject, latestLine), model.irodori_version);
+          && input === synthesisInputKey(latestLine, voiceForLine(latestProject, latestLine), model.irodori_version, model.is_meanflow === true);
         if (cancellation.requested || !sameInput) {
           void releaseAudioFiles([result.audio_file]);
           throw new DOMException(cancellation.requested ? "生成をキャンセルしました" : latestLine
@@ -1314,7 +1318,7 @@ function App() {
       if (generationPromisesRef.current.get(lineId) === promise) generationPromisesRef.current.delete(lineId);
       if (generationCancelsRef.current.get(lineId) === cancellation) generationCancelsRef.current.delete(lineId);
     }
-  }, [buildPayload, model.irodori_version, mutateLine, mutateProject, releaseAudioFiles, submitSynthesis]);
+  }, [buildPayload, model.irodori_version, model.is_meanflow, mutateLine, mutateProject, releaseAudioFiles, submitSynthesis]);
 
   const generateLineCandidates = useCallback(async (lineId) => {
     const currentProject = projectRef.current;
@@ -2167,7 +2171,7 @@ function App() {
                   cfgScaleCaption: voice.apiCfgScaleCaption,
                   cfgScaleSpeaker: voice.apiCfgScaleSpeaker,
                   quality: next.preset,
-                  numSteps: QUALITY_PRESETS[next.preset].numSteps,
+                  numSteps: (model.is_meanflow ? meanflowQualityPresets : QUALITY_PRESETS)[next.preset].numSteps,
                   seed,
                 },
               });
@@ -2290,13 +2294,13 @@ function App() {
     }));
   }, [stopPlayback]);
 
-  const applyExternalText = (line, text, readings = remapTaggedReadings(line.text, text, line.readings)) => {
+  const applyExternalText = (line, text, readings = remapTaggedReadings(line.text, text, line.readings), insertions = null) => {
     if (readings.length < validateReadings(line.text, line.readings).length) {
       notify("読み注釈に重なる演技タグを適用できません。読み注釈の範囲を避けてください", "error");
       return false;
     }
     const edits = externalEditsRef.current.get(line.id) || { undo: [], redo: [] };
-    edits.undo.push({ before: line.text, after: text });
+    edits.undo.push({ before: line.text, after: text, insertions });
     edits.redo = [];
     externalEditsRef.current.set(line.id, edits);
     mutateLine(line.id, { text, readings });
@@ -2309,7 +2313,7 @@ function App() {
     const from = direction === "undo" ? "after" : "before";
     const to = direction === "undo" ? "before" : "after";
     if (!edit || line.text !== edit[from]) return false;
-    const readings = remapTaggedReadings(line.text, edit[to], line.readings);
+    const readings = edit.insertions ? remapInsertedReadings(line.text, edit[to], line.readings, edit.insertions, direction === "undo") : remapTaggedReadings(line.text, edit[to], line.readings);
     if (readings.length < validateReadings(line.text, line.readings).length) {
       notify("読み注釈を保持できないため、演技タグの編集を取り消せません", "error");
       return true;
@@ -2323,7 +2327,7 @@ function App() {
   };
 
   const canTagLine = (line, voice = project.voices.find((item) => item.id === line?.voiceId)) => (
-    model.irodori_version === 5 && !isDrama3Voice(voice) && Boolean(line?.text.trim() && director.providerId && director.model && !director.loading && director.models.includes(director.model))
+    Boolean(directorAnnotationFormat(model)) && !modelLoading && !isDrama3Voice(voice) && Boolean(line?.text.trim() && director.providerId && director.model && !director.loading && director.models.includes(director.model))
   );
 
   const annotateLine = async (id) => {
@@ -2333,19 +2337,23 @@ function App() {
     const voice = currentProject.voices.find((item) => item.id === target?.voiceId);
     if (directorRequestsRef.current.has(id)) return;
     if (!canTagLine(target, voice)) {
-      notify("演技タグの付与には、Irodori v5 と LLM モデルを選択してください", "error");
+      notify("演技付与には、対応するIrodori v4/v5モデルとタグ付与エンジンのモデルを選択してください", "error");
       return;
     }
     const preset = presetLibraries[voice?.apiProfileId]?.presets.find((item) => item.id === target.captionPresetId);
     const request = new AbortController();
     const revision = lineRevisionsRef.current.get(id);
     const session = projectSessionRef.current;
+    const annotationFormat = directorAnnotationFormat(model);
+    const checkpoint = model.checkpoint;
     directorRequestsRef.current.set(id, request);
     setDirectorJobs((jobs) => ({ ...jobs, [id]: true }));
     try {
       const result = await directorApi.annotate({
         provider_id: director.providerId,
         model: director.model,
+        annotation_format: annotationFormat,
+        protected_spans: annotationFormat === "v4_emoji" ? validateReadings(target.text, target.readings).map(({ start, end }) => [start, end]) : [],
         text: target.text,
         direction: String(target.actingDirection || "").slice(0, 1000),
         context: {
@@ -2357,14 +2365,21 @@ function App() {
         },
       }, request.signal);
       if (request.signal.aborted || projectSessionRef.current !== session) return;
+      if (directorAnnotationFormat(directorModelRef.current) !== annotationFormat || directorModelRef.current.checkpoint !== checkpoint) {
+        notify("TTSモデルが変更されたため、AIの結果を適用しませんでした");
+        return;
+      }
       const latest = projectRef.current.lines.find((line) => line.id === id);
       if (!latest || lineRevisionsRef.current.get(id) !== revision || latest.text !== target.text) {
         notify("台詞が変更されたため、AIの結果を適用しませんでした");
         return;
       }
       if (result.text !== target.text) {
-        if (applyExternalText(latest, result.text)) notify("演技タグを適用しました", "success");
+        const insertions = annotationFormat === "v4_emoji" ? result.insertions : null;
+        const readings = insertions ? remapInsertedReadings(latest.text, result.text, latest.readings, insertions) : remapTaggedReadings(latest.text, result.text, latest.readings);
+        if (applyExternalText(latest, result.text, readings, insertions)) notify(annotationFormat === "v4_emoji" ? "演技記号を適用しました" : "演技タグを適用しました", "success");
       } else notify("演技タグの変更はありません");
+      if (result.embedding_warning) notify("意味検索を一部または全部利用できませんでした: " + result.embedding_warning);
     } catch (error) {
       if (!request.signal.aborted && projectSessionRef.current === session) notify(error.message, "error");
     } finally {
@@ -2662,7 +2677,7 @@ function App() {
             <div className="live-composer">
               <div className="live-options">
                 <div className="live-voice-option"><span>使用するボイス</span><VoiceSelect voices={project.voices} value={liveVoiceId} onChange={setLiveVoiceId} label="ライブ読み上げに使用するボイス" /></div>
-                <div className="preset-tabs">{Object.entries(QUALITY_PRESETS).slice(0, 3).map(([key, preset]) => <button key={key} className={livePreset === key ? "active" : ""} onClick={() => setLivePreset(key)}>{preset.label}<small>{preset.numSteps} steps</small></button>)}</div>
+                <div className="preset-tabs">{Object.entries(model.is_meanflow ? meanflowQualityPresets : QUALITY_PRESETS).slice(0, 3).map(([key, preset]) => <button key={key} className={livePreset === key ? "active" : ""} onClick={() => setLivePreset(key)}>{preset.label}<small>{preset.numSteps} steps</small></button>)}</div>
               </div>
               <div className="live-text-editor">
                 <IrodoriTagTextarea

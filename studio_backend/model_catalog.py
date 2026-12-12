@@ -59,6 +59,12 @@ OFFICIAL_MODELS = (
         relative_directory=Path("Irodori-TTS-v5-Small"), tier="standard",
     ),
     OfficialModel(
+        id="irodori-v5-small-mf", name="Irodori v5 Small MF（高速）",
+        description="MeanFlow・標準4ステップ。参照音声と演技タグ対応、Voice Caption・CFG調整なし",
+        repo_id="Aratako/Irodori-TTS-v5-Small-MF", subfolder=None,
+        relative_directory=Path("Irodori-TTS-v5-Small-MF"), tier="standard",
+    ),
+    OfficialModel(
         id="irodori-v4.1-small-standard",
         name="Irodori v4.1 Small",
         description="品質を優先する標準モデル",
@@ -190,6 +196,32 @@ CATALOG_MODELS = OFFICIAL_MODELS + COMMUNITY_MODELS
 OFFICIAL_MODELS_BY_ID = {model.id: model for model in OFFICIAL_MODELS}
 
 
+_EMOJI_MODEL_REPOS = {
+    "Aratako/Irodori-TTS-v4-Small",
+    "Aratako/Irodori-TTS-v4.1-Small",
+    "Aratako/Irodori-TTS-v4-Large",
+    "Aratako/Irodori-TTS-v4.1-Small-Quantized",
+    "Aratako/Irodori-TTS-v4-Large-Quantized",
+}
+
+
+def supports_official_performance_emoji(checkpoint: str) -> bool:
+    """Recognize official v4 families, including installed and HF-cache paths.
+
+    The runtime's version=4 also describes older v3 models. Do not infer the
+    annotation contract from that broad runtime family or unknown fine-tunes.
+    """
+    source = checkpoint.replace("\\", "/").strip("/")
+    folded = source.casefold()
+    parts = set(folded.split("/"))
+    return any(
+        folded == repo.casefold() or folded.startswith(repo.casefold() + "/")
+        or repo.split("/")[-1].casefold() in parts
+        or ("models--" + repo.replace("/", "--")).casefold() in parts
+        for repo in _EMOJI_MODEL_REPOS
+    )
+
+
 def standard_checkpoint(irodori_root: Path) -> str:
     model = OFFICIAL_MODELS_BY_ID["irodori-v4.1-small-standard"]
     local = irodori_root / "models" / model.relative_checkpoint
@@ -198,6 +230,18 @@ def standard_checkpoint(irodori_root: Path) -> str:
         if inspected["metadata_error"] is None and inspected["quantization"] is None:
             return str(local.absolute())
     return model.hf_source
+
+
+def shared_v5_checkpoint(source: str) -> Path | None:
+    if source not in {"Aratako/Irodori-TTS-v5-Small", "Aratako/Irodori-TTS-v5-Small-MF"}:
+        return None
+    configured = os.environ.get("IRODORI_MODEL_ROOT")
+    root = Path(configured).expanduser() if configured else Path(Path(__file__).resolve().anchor) / "AI" / "models" / "Cold_F" / "tts"
+    directory = root / source.rsplit("/", 1)[-1]
+    checkpoint = directory / "model.safetensors"
+    if checkpoint.is_file() and (directory / "tokenizer" / "tokenizer.json").is_file() and (directory / "tokenizer" / "tokenizer_config.json").is_file():
+        return checkpoint.absolute()
+    return None
 
 
 def find_cached_checkpoint(
@@ -429,6 +473,12 @@ def build_model_catalog(
                     cuda_capability=cuda_capability,
                 )
             )
+            continue
+        shared_path = shared_v5_checkpoint(model.hf_source)
+        if shared_path is not None:
+            catalog_paths.add(shared_path.resolve())
+            entries.append(_entry_from_path(shared_path, official=model, torchao_available=has_torchao,
+                                            cuda_capability=cuda_capability))
             continue
         cached_path = find_cached_checkpoint(model.hf_source, cache_dir=hf_cache_dir)
         if cached_path is not None:

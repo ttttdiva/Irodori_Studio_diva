@@ -7,10 +7,12 @@ export const QUALITY_PRESETS = {
   studio: { label: "仕上げ", short: "MAX", numSteps: 60, description: "時間をかけた最終書き出し" },
 };
 
+export const meanflowQualityPresets = Object.fromEntries(Object.entries(QUALITY_PRESETS).map(([key, preset]) => [key, { ...preset, numSteps: { live: 4, balanced: 6, quality: 8, studio: 12 }[key] }]));
+
 export const DEFAULT_PARAMS = {
-  quality: "quality",
+  quality: "auto",
   speed: 1,
-  numSteps: 40,
+  numSteps: null,
   cfgScaleText: 3,
   cfgScaleSpeaker: 5,
   cfgScaleCaption: 3,

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add Irodori v5 Small MF (MeanFlow) with a four-step default and shared checkpoint discovery.
+- Accelerate v5 Small RF inference on supported Windows BF16 CUDA configurations with TensorRT-RTX; use 20 steps by default.
+- Add Jev (TypeSafe) dictionary-based AI direction, optional local EmbeddingGemma semantic retrieval, and official v4/v4.1 performance emoji direction.
+- Standardize local verification and release packaging instead of GitHub Actions.
+
 ## DIVA v0.5.1 — 2026-12-08
 
 - Fix dialogue text wrapping and automatic editor height across model switches and pane resizing.

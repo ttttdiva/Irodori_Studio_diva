@@ -30,3 +30,26 @@ test("captionプリセットは空でない一意な指示を持つ", () => {
   assert.equal(new Set(CAPTION_PRESETS.map((preset) => preset.caption)).size, 9);
   assert.ok(CAPTION_PRESETS.every((preset) => preset.caption.trim().length > 0));
 });
+
+
+// AI insertion metadata preserves code-point offsets even for ZWJ sequences.
+import { directorAnnotationFormat, remapInsertedReadings } from "../src/features/generation/tagged-readings.js";
+
+test("emoji director uses supported model contract rather than generic runtime version", () => {
+  assert.equal(directorAnnotationFormat({ loaded: true, irodori_version: 4, director_annotation_format: "v4_emoji" }), "v4_emoji");
+  assert.equal(directorAnnotationFormat({ loaded: true, irodori_version: 4 }), null);
+  assert.equal(directorAnnotationFormat({ loaded: true, irodori_version: 5 }), "v5_tag");
+  assert.equal(directorAnnotationFormat({ loaded: false, irodori_version: 5 }), null);
+});
+
+test("emoji insertions remap reading positions and undo/redo without stripping ordinary emoji", () => {
+  const before = "👩‍💻今日、明日。";
+  const after = "😮‍💨👩‍💻今日、🌬️明日。";
+  const insertions = [{ position: 0, text: "😮‍💨" }, { position: 6, text: "🌬️" }];
+  const original = [{ start: 3, end: 5, surface: "今日", reading: "きょう" }, { start: 6, end: 8, surface: "明日", reading: "あした" }];
+  const shifted = remapInsertedReadings(before, after, original, insertions);
+  assert.deepEqual(shifted, [{ ...original[0], start: 6, end: 8 }, { ...original[1], start: 11, end: 13 }]);
+  assert.deepEqual(remapInsertedReadings(after, before, shifted, insertions, true), original);
+  assert.deepEqual(remapInsertedReadings(before, after, original, insertions), shifted);
+  assert.deepEqual(remapInsertedReadings(before, after + "x", original, insertions), []);
+});
